@@ -1,0 +1,48 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { read } from '../../lib/db';
+import { charteRequise, dateFr } from '../communaute/_utils';
+
+const user = Astro.locals.user!;
+const redir = charteRequise(user);
+if (redir) return Astro.redirect(redir);
+
+const articles = read<{ id: string; titre: string; date: string; resume: string; source?: string }[]>('veille')
+  .sort((a, b) => b.date.localeCompare(a.date));
+const formateur = user.role === 'formateur';
+---
+<Layout title="Veille juridique">
+  <h1>Veille juridique</h1>
+  <p class="muted">L'actualité du droit des CSE, expliquée simplement par votre formateur.</p>
+
+  {formateur && (
+    <details class="card">
+      <summary><strong>Publier un article</strong></summary>
+      <form method="post" action="/api/communaute/veille">
+        <label for="titre">Titre</label>
+        <input id="titre" name="titre" required maxlength="140" />
+        <label for="resume">Article (quelques lignes, en langage simple)</label>
+        <textarea id="resume" name="resume" rows="5" required></textarea>
+        <label for="source">Source</label>
+        <input id="source" name="source" placeholder="ex. Code du travail, Urssaf…" />
+        <button class="btn btn-accent" type="submit">Publier</button>
+        <p class="muted petit">Chaque article sert de preuve pour le critère Qualiopi 6.</p>
+      </form>
+    </details>
+  )}
+
+  {articles.map((a) => (
+    <article class="card">
+      <span class="muted petit">{dateFr(a.date)}</span>
+      <h2>{a.titre}</h2>
+      <p>{a.resume}</p>
+      {a.source && <p class="muted petit">Source : {a.source}</p>}
+    </article>
+  ))}
+</Layout>
+
+<style>
+  .petit { font-size: 0.85rem; }
+  article h2 { margin: 0.3rem 0; font-size: 1.1rem; }
+  summary { cursor: pointer; padding: 0.25rem 0; }
+</style>

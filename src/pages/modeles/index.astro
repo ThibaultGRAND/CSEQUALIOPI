@@ -1,0 +1,27 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { read } from '../../lib/db';
+import { charteRequise, dateFr } from '../communaute/_utils';
+
+const redir = charteRequise(Astro.locals.user);
+if (redir) return Astro.redirect(redir);
+
+const modeles = read<{ id: string; titre: string; date: string; resume: string }[]>('modeles');
+---
+<Layout title="Modèles">
+  <h1>Modèles</h1>
+  <p class="muted">Documents prêts à compléter pour votre mandat.</p>
+  {modeles.map((m) => (
+    <div class="card">
+      <strong>{m.titre}</strong>
+      <p class="petit">{m.resume}</p>
+      <p class="muted petit">Mis à jour le {dateFr(m.date)}</p>
+      <a class="btn btn-primary" href={`/api/communaute/modele/${m.id}`} download>Télécharger</a>
+    </div>
+  ))}
+</Layout>
+
+<style>
+  .petit { font-size: 0.9rem; }
+  .card .btn { margin-bottom: 0; }
+</style>

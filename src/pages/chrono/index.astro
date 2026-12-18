@@ -1,0 +1,96 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { read } from '../../lib/db';
+import { aujourdhui, charteRequise, dateFr } from '../communaute/_utils';
+
+const user = Astro.locals.user!;
+const redir = charteRequise(user);
+if (redir) return Astro.redirect(redir);
+
+interface Consultation { id: string; userId: string; type: string; dateMiseADisposition: string; expertise: boolean }
+
+const TYPES: Record<string, string> = {
+  orientations_strategiques: 'Orientations stratégiques',
+  situation_economique: 'Situation économique et financière',
+  politique_sociale: 'Politique sociale',
+  ponctuelle: 'Consultation ponctuelle',
+};
+
+const JOUR = 86_400_000;
+const utc = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
+
+// Règle par défaut (art. R2312-6) : 1 mois, 2 mois avec expertise
+function calcul(c: Consultation) {
+  const d = new Date(utc(c.dateMiseADisposition));
+  d.setUTCMonth(d.getUTCMonth() + (c.expertise ? 2 : 1));
+  const echeance = d.toISOString().slice(0, 10);
+  const jours = Math.round((d.getTime() - utc(aujourdhui())) / JOUR);
+  const couleur = jours <= 7 ? 'rouge' : jours <= 15 ? 'orange' : 'vert';
+  return { echeance, jours, couleur };
+}
+
+const consultations = read<Consultation[]>('consultations')
+  .filter((c) => c.userId === user.id)
+  .map((c) => ({ ...c, ...calcul(c) }))
+  .sort((a, b) => a.jours - b.jours);
+---
+<Layout title="Chrono-consultation">
+  <h1>Chrono-consultation</h1>
+  <p class="mention">Délais par défaut. Un accord d'entreprise peut prévoir d'autres délais.</p>
+
+  {consultations.length === 0 && <p class="muted">Aucune consultation suivie pour l'instant.</p>}
+  {consultations.map((c) => (
+    <div class={`card chrono ${c.couleur}`}>
+      <span class="muted petit">{TYPES[c.type] ?? c.type}</span>
+      {c.jours > 0 ? (
+        <p class="compteur"><strong>{c.jours}</strong> jour{c.jours > 1 ? 's' : ''} restant{c.jours > 1 ? 's' : ''}</p>
+      ) : (
+        <p class="expire">Délai expiré : le CSE est réputé avoir été consulté et avoir rendu un avis négatif.</p>
+      )}
+      <p class="petit">
+        Échéance : <strong>{dateFr(c.echeance)}</strong><br />
+        Informations mises à disposition le {dateFr(c.dateMiseADisposition)} ·
+        {c.expertise ? ' expertise demandée (2 mois)' : ' sans expertise (1 mois)'}
+      </p>
+    </div>
+  ))}
+
+  <h2>Suivre une nouvelle consultation</h2>
+  <form method="post" action="/api/communaute/consultation" class="card">
+    <label for="type">Type de consultation</label>
+    <select id="type" name="type" required>
+      {Object.entries(TYPES).map(([k, v]) => <option value={k}>{v}</option>)}
+    </select>
+
+    <label for="date">Date de mise à disposition des informations dans la BDESE</label>
+    <input id="date" name="dateMiseADisposition" type="date" required value={aujourdhui()} />
+
+    <label class="case">
+      <input type="checkbox" name="expertise" value="1" />
+      Expertise demandée
+    </label>
+
+    <button class="btn btn-accent" type="submit">Calculer l'échéance</button>
+  </form>
+  <p class="muted petit">Calcul à défaut d'accord d'entreprise : échéance = date + 1 mois, ou 2 mois en cas d'expertise (art. R2312-6 du Code du travail).</p>
+</Layout>
+
+<style>
+  .petit { font-size: 0.85rem; }
+  .mention {
+    padding: 0.6rem 0.8rem; border-radius: 10px; background: var(--blanc);
+    border-left: 5px solid var(--cuivre); font-size: 0.9rem;
+  }
+  .chrono { border-left: 8px solid; }
+  .chrono.vert { border-color: var(--vert); }
+  .chrono.orange { border-color: var(--orange); }
+  .chrono.rouge { border-color: var(--rouge); }
+  .compteur { margin: 0.4rem 0; font-size: 1.1rem; }
+  .compteur strong { font-size: 2.4rem; }
+  .vert .compteur strong { color: var(--vert); }
+  .orange .compteur strong { color: var(--orange); }
+  .rouge .compteur strong { color: var(--rouge); }
+  .expire { margin: 0.5rem 0; font-weight: 700; color: var(--rouge); }
+  .case { display: flex; gap: 0.6rem; align-items: center; font-weight: 600; }
+  .case input { width: 1.6rem; height: 1.6rem; }
+</style>

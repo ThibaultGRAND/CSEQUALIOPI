@@ -1,0 +1,23 @@
+---
+import Layout from '../../layouts/Layout.astro';
+const user = Astro.locals.user!;
+---
+<Layout title="Charte de confidentialité" nav={false}>
+  <h1>Charte de confidentialité</h1>
+  <p>Bienvenue {user.nom}. Avant d'entrer dans la communauté, lisez ces trois règles.</p>
+  <div class="card">
+    <h2>1. Un espace fermé</h2>
+    <p>La communauté est réservée aux élus formés par CSE Compétences. Ce qui s'y dit reste ici.</p>
+  </div>
+  <div class="card">
+    <h2>2. Aucun nom de salarié</h2>
+    <p><strong>Ne citez jamais le nom d'un salarié</strong>, ni un détail qui permettrait de le reconnaître.</p>
+  </div>
+  <div class="card">
+    <h2>3. Les réponses de pairs ne sont pas des avis juridiques</h2>
+    <p>Une réponse marquée « Réponse d'un pair, non vérifiée » est un partage d'expérience. Seules les réponses « Validées par le formateur » ont été vérifiées.</p>
+  </div>
+  <form method="post" action="/api/communaute/charte">
+    <button class="btn btn-accent" type="submit">J'accepte</button>
+  </form>
+</Layout>

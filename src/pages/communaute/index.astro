@@ -1,0 +1,70 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { read } from '../../lib/db';
+import { charteRequise, dateFr, type Question } from './_utils';
+
+const redir = charteRequise(Astro.locals.user);
+if (redir) return Astro.redirect(redir);
+
+const theme = Astro.url.searchParams.get('theme') ?? '';
+const q = (Astro.url.searchParams.get('q') ?? '').trim();
+
+const toutes = read<Question[]>('questions').sort((a, b) => b.date.localeCompare(a.date));
+const themes = [...new Set(toutes.map((x) => x.theme))];
+const questions = toutes.filter(
+  (x) => (!theme || x.theme === theme) && (!q || x.titre.toLowerCase().includes(q.toLowerCase())),
+);
+
+const visibles = (x: Question) => x.reponses.filter((r) => r.statut !== 'a_valider');
+const lienTheme = (t: string) => {
+  const p = new URLSearchParams();
+  if (t) p.set('theme', t);
+  if (q) p.set('q', q);
+  const s = p.toString();
+  return s ? `/communaute?${s}` : '/communaute';
+};
+---
+<Layout title="Communauté">
+  <h1>Communauté</h1>
+  <a class="btn btn-accent" href="/communaute/nouvelle">Poser une question</a>
+
+  <form method="get" action="/communaute" class="recherche">
+    {theme && <input type="hidden" name="theme" value={theme} />}
+    <input type="search" name="q" value={q} placeholder="Rechercher dans les titres…" aria-label="Rechercher" />
+    <button class="btn btn-primary" type="submit">OK</button>
+  </form>
+
+  <div class="themes">
+    <a href={lienTheme('')} class={!theme ? 'actif' : ''}>Tous</a>
+    {themes.map((t) => <a href={lienTheme(t)} class={theme === t ? 'actif' : ''}>{t}</a>)}
+  </div>
+
+  {questions.length === 0 && <p class="muted">Aucune question ne correspond.</p>}
+  {questions.map((x) => {
+    const reps = visibles(x);
+    const validee = reps.some((r) => r.statut === 'validee');
+    return (
+      <a class="card question" href={`/communaute/question/${x.id}`}>
+        <span class="muted petit">{x.theme} · {dateFr(x.date)}</span>
+        <strong>{x.titre}</strong>
+        <span class="petit">
+          {reps.length} réponse{reps.length > 1 ? 's' : ''}
+          {validee && <span class="tag tag-validee">Validée par le formateur</span>}
+        </span>
+      </a>
+    );
+  })}
+</Layout>
+
+<style>
+  .recherche { display: flex; gap: 0.5rem; align-items: center; }
+  .recherche .btn { width: auto; margin: 0; padding: 0.8rem 1.1rem; }
+  .themes { display: flex; gap: 0.5rem; overflow-x: auto; padding: 0.75rem 0; }
+  .themes a {
+    flex: none; padding: 0.5rem 0.9rem; border-radius: 999px; text-decoration: none;
+    background: var(--blanc); border: 1px solid #d9d9dc; font-size: 0.9rem;
+  }
+  .themes a.actif { background: var(--nuit); color: var(--blanc); border-color: var(--nuit); }
+  .question { display: flex; flex-direction: column; gap: 0.35rem; text-decoration: none; }
+  .petit { font-size: 0.85rem; display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+</style>

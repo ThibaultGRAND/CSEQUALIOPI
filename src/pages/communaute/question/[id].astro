@@ -1,0 +1,67 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import { read } from '../../../lib/db';
+import { charteRequise, dateFr, nomsUtilisateurs, type Question } from '../_utils';
+
+const user = Astro.locals.user!;
+const redir = charteRequise(user);
+if (redir) return Astro.redirect(redir);
+
+const question = read<Question[]>('questions').find((x) => x.id === Astro.params.id);
+if (!question) return Astro.redirect('/communaute');
+
+const noms = nomsUtilisateurs();
+// Les réponses validées d'abord, les réponses masquées jamais
+const reponses = question.reponses
+  .filter((r) => r.statut !== 'a_valider')
+  .sort((a, b) => (a.statut === 'validee' ? -1 : 0) - (b.statut === 'validee' ? -1 : 0));
+const formateur = user.role === 'formateur';
+---
+<Layout title={question.titre}>
+  <a href={`/communaute?theme=${encodeURIComponent(question.theme)}`} class="muted retour">← {question.theme}</a>
+  <h1>{question.titre}</h1>
+  <p class="muted petit">{noms[question.auteurId] ?? 'Élu'} · {dateFr(question.date)}</p>
+  <p>{question.texte}</p>
+
+  <h2>{reponses.length} réponse{reponses.length > 1 ? 's' : ''}</h2>
+  {reponses.map((r) => (
+    <div class={`card reponse ${r.statut}`}>
+      {r.statut === 'validee'
+        ? <span class="tag tag-validee">Validée par le formateur</span>
+        : <span class="tag tag-pair">Réponse d'un pair, non vérifiée</span>}
+      <p>{r.texte}</p>
+      <p class="muted petit">
+        {noms[r.auteurId] ?? 'Élu'}
+        {r.article && <> · Référence : <strong>art. {r.article} du Code du travail</strong></>}
+      </p>
+    </div>
+  ))}
+
+  <h2>Répondre</h2>
+  <form method="post" action="/api/communaute/reponse">
+    <input type="hidden" name="questionId" value={question.id} />
+    <p class="bandeau">Ne citez jamais le nom d'un salarié.</p>
+    <textarea name="texte" rows="4" required aria-label="Votre réponse"></textarea>
+    {formateur && (
+      <>
+        <label for="article">Article de loi (facultatif)</label>
+        <input id="article" name="article" placeholder="ex. L2312-8" />
+      </>
+    )}
+    <button class="btn btn-accent" type="submit">
+      {formateur ? 'Publier la réponse validée' : 'Publier ma réponse'}
+    </button>
+    {!formateur && <p class="muted petit">Votre réponse sera affichée comme « Réponse d'un pair, non vérifiée ».</p>}
+  </form>
+</Layout>
+
+<style>
+  .retour { text-decoration: none; font-size: 0.9rem; }
+  .petit { font-size: 0.85rem; }
+  .reponse.validee { border-left: 5px solid var(--vert); }
+  .reponse.pair { border-left: 5px solid var(--orange); }
+  .bandeau {
+    margin: 0 0 0.5rem; padding: 0.6rem 0.8rem; border-radius: 10px;
+    background: #f8dedb; color: var(--rouge); font-weight: 600; font-size: 0.9rem;
+  }
+</style>

@@ -1,0 +1,37 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { read } from '../../lib/db';
+import { charteRequise, THEMES, type Question } from './_utils';
+
+const redir = charteRequise(Astro.locals.user);
+if (redir) return Astro.redirect(redir);
+
+// Thèmes déjà utilisés + thèmes par défaut, sans doublon
+const themes = [...new Set([...read<Question[]>('questions').map((x) => x.theme), ...THEMES])];
+---
+<Layout title="Poser une question">
+  <h1>Poser une question</h1>
+  <form method="post" action="/api/communaute/question">
+    <label for="theme">Thème</label>
+    <select id="theme" name="theme" required>
+      {themes.map((t) => <option value={t}>{t}</option>)}
+    </select>
+
+    <label for="titre">Votre question en une phrase</label>
+    <input id="titre" name="titre" required maxlength="140" />
+
+    <label for="texte">Détails</label>
+    <p class="bandeau">Ne citez jamais le nom d'un salarié.</p>
+    <textarea id="texte" name="texte" rows="5" required></textarea>
+
+    <button class="btn btn-accent" type="submit">Publier la question</button>
+  </form>
+  <a class="btn" href="/communaute">Annuler</a>
+</Layout>
+
+<style>
+  .bandeau {
+    margin: 0 0 0.5rem; padding: 0.6rem 0.8rem; border-radius: 10px;
+    background: #f8dedb; color: var(--rouge); font-weight: 600; font-size: 0.9rem;
+  }
+</style>
