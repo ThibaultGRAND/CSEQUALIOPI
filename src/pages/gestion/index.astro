@@ -13,6 +13,8 @@ const titre = (s: Session) => programmes.find((p) => p.id === s.programmeId)?.ti
 <Layout title="Gestion">
   <h1>Gestion</h1>
 
+  <a class="btn btn-primary" href="/gestion/qualiopi">Dossier d'audit Qualiopi</a>
+
   <h2>Sessions</h2>
   {sessions.map((s) => (
     <a class="card session" href={`/gestion/sessions/${s.id}`}>

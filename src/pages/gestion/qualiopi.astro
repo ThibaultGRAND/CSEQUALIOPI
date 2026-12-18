@@ -1,0 +1,59 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { dateFr } from './_gestion';
+import { criteresQualiopi } from './_qualiopi';
+
+if (Astro.locals.user?.role !== 'formateur') return Astro.redirect('/');
+
+const criteres = criteresQualiopi();
+const couverts = criteres.filter((c) => c.preuves.length > 0).length;
+---
+<Layout title="Dossier Qualiopi">
+  <a href="/gestion" class="muted">← Gestion</a>
+  <h1>Dossier d'audit Qualiopi</h1>
+  <p><strong>{couverts} critères sur {criteres.length}</strong> ont une preuve. Les preuves sont collectées automatiquement depuis la plateforme.</p>
+
+  <a class="btn btn-primary" href="/api/gestion/qualiopi" target="_blank">Exporter le dossier d'audit</a>
+
+  <table class="card">
+    <thead>
+      <tr><th>Critère</th><th>Statut</th></tr>
+    </thead>
+    <tbody>
+      {criteres.map((c) => (
+        <tr>
+          <td>
+            <strong>{c.numero}. {c.titre}</strong>
+            <div class="muted source">{c.source}</div>
+            {c.preuves.length > 0 ? (
+              <details>
+                <summary>{c.preuves.length} preuve{c.preuves.length > 1 ? 's' : ''}</summary>
+                <ul>
+                  {c.preuves.map((p) => <li>{p.libelle}{p.date && <span class="muted"> · {dateFr(p.date)}</span>}</li>)}
+                </ul>
+              </details>
+            ) : (
+              <div class="muted">{c.absence}</div>
+            )}
+          </td>
+          <td>
+            {c.preuves.length > 0
+              ? <span class="tag tag-validee">Preuve présente</span>
+              : <span class="tag tag-alerte">Manquante</span>}
+          </td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</Layout>
+
+<style>
+  table { width: 100%; border-collapse: collapse; padding: 0.25rem 0.75rem; }
+  th { text-align: left; font-size: 0.8rem; color: var(--gris); padding: 0.5rem 0; }
+  td { vertical-align: top; padding: 0.75rem 0; border-top: 1px solid #eee; }
+  td + td, th + th { text-align: right; padding-left: 0.5rem; }
+  .source { font-size: 0.8rem; }
+  summary { cursor: pointer; margin-top: 0.35rem; color: var(--cuivre); font-weight: 600; }
+  details ul { padding-left: 1.1rem; font-size: 0.85rem; }
+  .tag { white-space: nowrap; }
+</style>
