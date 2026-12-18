@@ -16,6 +16,7 @@ const presences = (stagiaireId: string) => new Set(session.emargements.filter((e
 // Retour après génération d'un document
 const genere = Astro.url.searchParams.get('genere');
 const stagiaireGenere = session.stagiaires.find((st) => st.id === Astro.url.searchParams.get('stagiaire'));
+const compte = Astro.url.searchParams.get('compte');
 const libelles = { convocation: 'Convocation', attestation: 'Attestation de fin de formation' } as const;
 
 const documentsDe = (stagiaireId: string) => session.documents.filter((d) => d.stagiaireId === stagiaireId);
@@ -41,6 +42,8 @@ const urlPdf = (stagiaireId: string, type: string) => `/api/gestion/documents/${
   {(genere === 'convocation' || genere === 'attestation') && stagiaireGenere && (
     <div class="card confirmation">
       <p><strong>{libelles[genere]} générée pour {stagiaireGenere.nom}.</strong></p>
+      {compte === 'cree' && <p class="compte">Accès à la communauté créé pour {stagiaireGenere.nom}</p>}
+      {compte === 'existant' && <p class="compte">Accès à la communauté déjà actif pour {stagiaireGenere.nom}</p>}
       <a class="btn btn-accent" href={urlPdf(stagiaireGenere.id, genere)} target="_blank">Ouvrir le PDF</a>
     </div>
   )}
@@ -71,5 +74,6 @@ const urlPdf = (stagiaireId: string, type: string) => `/api/gestion/documents/${
 <style>
   .card p { margin: 0.35rem 0; }
   .confirmation { border-left: 6px solid var(--vert); }
+  .compte { font-weight: 600; color: var(--vert); }
   .documents { padding-left: 1.2rem; margin: 0.5rem 0; font-size: 0.9rem; }
 </style>
