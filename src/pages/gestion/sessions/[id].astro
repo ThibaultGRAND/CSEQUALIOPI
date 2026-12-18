@@ -2,16 +2,23 @@
 import Layout from '../../../layouts/Layout.astro';
 import { read } from '../../../lib/db';
 import type { User } from '../../../lib/session';
-import { dateFr, demiJourneeEnCours, libelleDemiJournee, periodeFr, type Programme, type Session } from '../_gestion';
+import Icone from '../../../components/Icone.astro';
+import Stepper, { type Etape } from '../../../components/Stepper.astro';
+import { demiJourneeEnCours, libelleDemiJournee, periodeFr, type Programme, type Session } from '../_gestion';
 
 if (Astro.locals.user?.role !== 'formateur') return Astro.redirect('/');
 
 const session = read<Session[]>('sessions').find((s) => s.id === Astro.params.id);
 if (!session) return Astro.redirect('/gestion');
 const programme = read<Programme[]>('programmes').find((p) => p.id === session.programmeId);
-const formateur = read<User[]>('users').find((u) => u.id === session.formateurId);
+const users = read<User[]>('users');
+const formateur = users.find((u) => u.id === session.formateurId);
 const demiJournee = demiJourneeEnCours(session);
-const presences = (stagiaireId: string) => new Set(session.emargements.filter((e) => e.stagiaireId === stagiaireId).map((e) => e.demiJournee)).size;
+
+// Les demi-journées de la session, dans l'ordre, pour afficher la présence point par point
+const demiJournees = session.dates.flatMap((d) => [`${d}-matin`, `${d}-apres-midi`]);
+const emargee = (stagiaireId: string, dj: string) =>
+  session.emargements.some((e) => e.stagiaireId === stagiaireId && e.demiJournee === dj);
 
 // Retour après génération d'un document
 const genere = Astro.url.searchParams.get('genere');
@@ -19,61 +26,129 @@ const stagiaireGenere = session.stagiaires.find((st) => st.id === Astro.url.sear
 const compte = Astro.url.searchParams.get('compte');
 const libelles = { convocation: 'Convocation', attestation: 'Attestation de fin de formation' } as const;
 
-const documentsDe = (stagiaireId: string) => session.documents.filter((d) => d.stagiaireId === stagiaireId);
+const dernier = (stagiaireId: string, type: 'convocation' | 'attestation') =>
+  session.documents.filter((d) => d.stagiaireId === stagiaireId && d.type === type).at(-1);
 const urlPdf = (stagiaireId: string, type: string) => `/api/gestion/documents/${session.id}/${stagiaireId}/${type}`;
+const dateCourte = (iso: string) =>
+  new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+
+// Parcours du stagiaire : Convocation → Émargement → Attestation → Accès communauté.
+// La première étape non faite est « en cours ».
+function parcours(stagiaireId: string, nom: string, presences: number): Etape[] {
+  const convocation = dernier(stagiaireId, 'convocation');
+  const attestation = dernier(stagiaireId, 'attestation');
+  const etapes: Etape[] = [
+    { libelle: 'Convocation', etat: convocation ? 'fait' : 'a-faire', detail: convocation && dateCourte(convocation.date) },
+    { libelle: 'Émargement', etat: presences === demiJournees.length ? 'fait' : 'a-faire', detail: `${presences} / ${demiJournees.length}` },
+    { libelle: 'Attestation', etat: attestation ? 'fait' : 'a-faire', detail: attestation && dateCourte(attestation.date) },
+    { libelle: 'Accès communauté', etat: users.some((u) => u.role === 'elu' && u.nom === nom) ? 'fait' : 'a-faire' },
+  ];
+  const enCours = etapes.find((e) => e.etat === 'a-faire');
+  if (enCours) enCours.etat = 'en-cours';
+  return etapes;
+}
+const initiales = (nom: string) => nom.split(/\s+/).map((m) => m[0]).slice(0, 2).join('').toUpperCase();
 ---
 <Layout title={programme?.titre ?? 'Session'}>
-  <a href="/gestion" class="muted">← Sessions</a>
+  <a href="/gestion" class="retour"><Icone nom="retour" />Sessions</a>
+  <span class="surtitre">Session de formation</span>
   <h1>{programme?.titre}</h1>
 
-  <div class="card">
-    <p><strong>Dates :</strong> {periodeFr(session.dates)}</p>
-    {programme && <p><strong>Durée :</strong> {programme.heures} h ({programme.jours} j)</p>}
-    <p><strong>Lieu :</strong> {session.lieu}</p>
-    <p><strong>Formateur :</strong> {formateur?.nom ?? '—'}</p>
-  </div>
+  {(genere === 'convocation' || genere === 'attestation') && stagiaireGenere && (
+    <div class="card succes" role="status">
+      <Icone nom="check" />
+      <div class="corps">
+        <strong>{libelles[genere]} générée pour {stagiaireGenere.nom}</strong>
+        {compte === 'cree' && <p class="compte"><Icone nom="groupe" />Accès à la communauté créé pour {stagiaireGenere.nom}</p>}
+        {compte === 'existant' && <p class="compte"><Icone nom="groupe" />Accès à la communauté déjà actif pour {stagiaireGenere.nom}</p>}
+        <a class="btn btn-primary btn-ligne" href={urlPdf(stagiaireGenere.id, genere)} target="_blank"><Icone nom="externe" />Ouvrir le PDF</a>
+      </div>
+    </div>
+  )}
+
+  <dl class="card infos">
+    <div><dt><Icone nom="calendrier" /><span class="sr">Dates</span></dt><dd>{periodeFr(session.dates)}</dd></div>
+    {programme && <div><dt><Icone nom="horloge" /><span class="sr">Durée</span></dt><dd>{programme.heures} heures · {programme.jours} jour{programme.jours > 1 ? 's' : ''}</dd></div>}
+    <div><dt><Icone nom="lieu" /><span class="sr">Lieu</span></dt><dd>{session.lieu}</dd></div>
+    <div><dt><Icone nom="personne" /><span class="sr">Formateur</span></dt><dd>{formateur?.nom ?? '—'}</dd></div>
+  </dl>
 
   {demiJournee ? (
-    <a class="btn btn-accent" href={`/gestion/sessions/${session.id}/emargement`}>Ouvrir l'émargement<br /><small>{libelleDemiJournee(demiJournee)}</small></a>
+    <a class="btn btn-accent btn-ligne" href={`/gestion/sessions/${session.id}/emargement`}>
+      <Icone nom="qr" />
+      <span>Ouvrir l'émargement<small>{libelleDemiJournee(demiJournee)}</small></span>
+    </a>
   ) : (
-    <p class="muted">L'émargement s'ouvre pendant la session.</p>
+    <p class="muted note">L'émargement s'ouvre pendant la session.</p>
   )}
 
-  {(genere === 'convocation' || genere === 'attestation') && stagiaireGenere && (
-    <div class="card confirmation">
-      <p><strong>{libelles[genere]} générée pour {stagiaireGenere.nom}.</strong></p>
-      {compte === 'cree' && <p class="compte">Accès à la communauté créé pour {stagiaireGenere.nom}</p>}
-      {compte === 'existant' && <p class="compte">Accès à la communauté déjà actif pour {stagiaireGenere.nom}</p>}
-      <a class="btn btn-accent" href={urlPdf(stagiaireGenere.id, genere)} target="_blank">Ouvrir le PDF</a>
-    </div>
-  )}
+  <h2>Stagiaires <span class="muted chiffres">{session.stagiaires.length}</span></h2>
+  {session.stagiaires.map((st) => {
+    const presences = demiJournees.filter((dj) => emargee(st.id, dj)).length;
+    const convocation = dernier(st.id, 'convocation');
+    const attestation = dernier(st.id, 'attestation');
+    return (
+      <article class="card stagiaire">
+        <header>
+          <span class="avatar">{initiales(st.nom)}</span>
+          <div>
+            <h3>{st.nom}</h3>
+            <p class="muted">{st.entreprise}</p>
+          </div>
+        </header>
 
-  <h2>Stagiaires ({session.stagiaires.length})</h2>
-  {session.stagiaires.map((st) => (
-    <div class="card">
-      <strong>{st.nom}</strong>
-      <p class="muted">{st.entreprise} · {st.email}</p>
-      <p>Présences émargées : {presences(st.id)} / {session.dates.length * 2} demi-journées</p>
-      {documentsDe(st.id).length > 0 && (
-        <ul class="documents">
-          {documentsDe(st.id).map((d) => (
-            <li><a href={urlPdf(st.id, d.type)} target="_blank">{libelles[d.type]}</a> <span class="muted">générée le {dateFr(d.date)}</span></li>
-          ))}
-        </ul>
-      )}
-      <form method="post" action="/api/gestion/documents">
-        <input type="hidden" name="sessionId" value={session.id} />
-        <input type="hidden" name="stagiaireId" value={st.id} />
-        <button class="btn" name="type" value="convocation">Générer la convocation</button>
-        <button class="btn btn-primary" name="type" value="attestation">Générer l'attestation de fin de formation</button>
-      </form>
-    </div>
-  ))}
+        <Stepper titre={`Parcours de ${st.nom}`} etapes={parcours(st.id, st.nom, presences)} />
+
+        <form method="post" action="/api/gestion/documents" class="documents">
+          <input type="hidden" name="sessionId" value={session.id} />
+          <input type="hidden" name="stagiaireId" value={st.id} />
+          <div class="document">
+            <button class="btn" name="type" value="convocation" aria-label={`Générer la convocation de ${st.nom}`}>
+              <Icone nom="fichier" /><span><small>Générer</small>Convocation</span>
+            </button>
+            {convocation
+              ? <a class="etat fait" href={urlPdf(st.id, 'convocation')} target="_blank"><Icone nom="check" />{dateCourte(convocation.date)} · PDF</a>
+              : <span class="etat">Pas encore générée</span>}
+          </div>
+          <div class="document">
+            <button class="btn btn-primary" name="type" value="attestation" aria-label={`Générer l'attestation de fin de formation de ${st.nom}`}>
+              <Icone nom="diplome" /><span><small>Générer</small>Attestation</span>
+            </button>
+            {attestation
+              ? <a class="etat fait" href={urlPdf(st.id, 'attestation')} target="_blank"><Icone nom="check" />{dateCourte(attestation.date)} · PDF</a>
+              : <span class="etat">Pas encore générée</span>}
+          </div>
+        </form>
+      </article>
+    );
+  })}
 </Layout>
 
 <style>
-  .card p { margin: 0.35rem 0; }
-  .confirmation { border-left: 6px solid var(--vert); }
-  .compte { font-weight: 600; color: var(--vert); }
-  .documents { padding-left: 1.2rem; margin: 0.5rem 0; font-size: 0.9rem; }
+  h2 .muted { font-weight: 600; margin-left: 0.25rem; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .note { text-align: center; font-size: 0.9rem; }
+
+  .succes .corps { flex: 1; }
+  .succes .btn { margin: 0.75rem 0 0; min-height: 3rem; }
+  .compte { display: flex; align-items: center; gap: 0.5rem; margin: 0.5rem 0 0; padding: 0.5rem 0.75rem; border-radius: var(--radius-sm); background: var(--vert-pale); color: var(--vert); font-weight: 650; font-size: 0.9rem; }
+
+  .infos { display: grid; gap: 0.75rem; }
+  .infos div { display: flex; align-items: center; gap: 0.75rem; }
+  .infos dt { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 10px; background: var(--creme); color: var(--cuivre-fonce); flex: none; }
+  .infos dd { margin: 0; }
+
+  .btn-accent span { display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
+
+  .stagiaire header { display: flex; align-items: center; gap: 0.75rem; }
+  .stagiaire header p { margin: 0; font-size: 0.875rem; }
+
+  .documents { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem; padding-top: 0.875rem; border-top: 1px solid var(--ligne); }
+  .document { display: flex; flex-direction: column; gap: 0.375rem; min-width: 0; }
+  .document .btn { margin: 0; flex-direction: row; gap: 0.5rem; padding: 0.625rem 0.75rem; font-size: 0.95rem; }
+  .document .btn span { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
+  .document .btn small { font-size: 0.7rem; font-weight: 500; }
+  .etat { display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; font-size: 0.78rem; color: var(--gris-clair); }
+  .etat.fait { color: var(--vert); font-weight: 650; text-decoration: none; }
+  .etat :global(.icone) { width: 0.95rem; height: 0.95rem; }
 </style>

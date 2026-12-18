@@ -1,5 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
+import Icone from '../../components/Icone.astro';
+import Jauge from '../../components/Jauge.astro';
 import { dateFr } from './_gestion';
 import { criteresQualiopi } from './_qualiopi';
 
@@ -9,51 +11,101 @@ const criteres = criteresQualiopi();
 const couverts = criteres.filter((c) => c.preuves.length > 0).length;
 ---
 <Layout title="Dossier Qualiopi">
-  <a href="/gestion" class="muted">← Gestion</a>
+  <a href="/gestion" class="retour"><Icone nom="retour" />Gestion</a>
+  <span class="surtitre">Qualité</span>
   <h1>Dossier d'audit Qualiopi</h1>
-  <p><strong>{couverts} critères sur {criteres.length}</strong> ont une preuve. Les preuves sont collectées automatiquement depuis la plateforme.</p>
 
-  <a class="btn btn-primary" href="/api/gestion/qualiopi" target="_blank">Exporter le dossier d'audit</a>
+  <section class="card synthese">
+    <div class="tete">
+      <Jauge valeur={(couverts / criteres.length) * 100} taille={96} />
+      <div>
+        <p class="score chiffres"><strong>{couverts}</strong><span>/ {criteres.length}</span></p>
+        <p class="phrase">critères disposent d'une preuve</p>
+      </div>
+    </div>
+    <div class="segments" aria-hidden="true">
+      {criteres.map((c) => <span class={c.preuves.length > 0 ? 'ok' : 'manque'} title={`${c.numero}. ${c.titre}`} />)}
+    </div>
+    <p class="muted petit">Preuves collectées automatiquement depuis la plateforme.</p>
+    <a class="btn btn-primary btn-ligne" href="/api/gestion/qualiopi" target="_blank"><Icone nom="telecharger" />Exporter le dossier d'audit</a>
+  </section>
 
+  <h2>Les 7 critères</h2>
   <table class="card">
     <thead>
-      <tr><th>Critère</th><th>Statut</th></tr>
+      <tr><th scope="col">Critère</th><th scope="col">Statut</th></tr>
     </thead>
     <tbody>
-      {criteres.map((c) => (
-        <tr>
-          <td>
-            <strong>{c.numero}. {c.titre}</strong>
-            <div class="muted source">{c.source}</div>
-            {c.preuves.length > 0 ? (
-              <details>
-                <summary>{c.preuves.length} preuve{c.preuves.length > 1 ? 's' : ''}</summary>
-                <ul>
-                  {c.preuves.map((p) => <li>{p.libelle}{p.date && <span class="muted"> · {dateFr(p.date)}</span>}</li>)}
-                </ul>
-              </details>
-            ) : (
-              <div class="muted">{c.absence}</div>
-            )}
-          </td>
-          <td>
-            {c.preuves.length > 0
-              ? <span class="tag tag-validee">Preuve présente</span>
-              : <span class="tag tag-alerte">Manquante</span>}
-          </td>
-        </tr>
-      ))}
+      {criteres.map((c) => {
+        const present = c.preuves.length > 0;
+        return (
+          <tr>
+            <td>
+              <div class="critere">
+                <span class={`numero ${present ? 'ok' : 'manque'}`}>{c.numero}</span>
+                <div>
+                  <strong>{c.titre}</strong>
+                  <span class="source">{c.source}</span>
+                  {present ? (
+                    <details>
+                      <summary>Voir {c.preuves.length} preuve{c.preuves.length > 1 ? 's' : ''}</summary>
+                      <ul>
+                        {c.preuves.map((p) => <li>{p.libelle}{p.date && <span class="date"> · {dateFr(p.date)}</span>}</li>)}
+                      </ul>
+                    </details>
+                  ) : (
+                    <span class="absence">{c.absence}</span>
+                  )}
+                </div>
+              </div>
+            </td>
+            <td class="statut">
+              {present
+                ? <span class="tag tag-validee"><Icone nom="check" />Preuve présente</span>
+                : <span class="tag tag-alerte">Manquante</span>}
+            </td>
+          </tr>
+        );
+      })}
     </tbody>
   </table>
 </Layout>
 
 <style>
-  table { width: 100%; border-collapse: collapse; padding: 0.25rem 0.75rem; }
-  th { text-align: left; font-size: 0.8rem; color: var(--gris); padding: 0.5rem 0; }
-  td { vertical-align: top; padding: 0.75rem 0; border-top: 1px solid #eee; }
-  td + td, th + th { text-align: right; padding-left: 0.5rem; }
-  .source { font-size: 0.8rem; }
-  summary { cursor: pointer; margin-top: 0.35rem; color: var(--cuivre); font-weight: 600; }
-  details ul { padding-left: 1.1rem; font-size: 0.85rem; }
-  .tag { white-space: nowrap; }
+
+  .synthese { padding: 1.25rem; }
+  .tete { display: flex; align-items: center; gap: 1.25rem; margin-bottom: 1rem; }
+  .score { display: flex; align-items: baseline; gap: 0.375rem; margin: 0; line-height: 1; }
+  .score strong { font-size: 3rem; font-weight: 800; letter-spacing: -0.03em; }
+  .score span { font-size: 1.5rem; font-weight: 700; color: var(--gris-clair); }
+  .phrase { margin: 0.25rem 0 0; font-weight: 650; }
+  .segments { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .segments span { height: 8px; border-radius: 4px; }
+  .segments .ok { background: var(--vert); }
+  .segments .manque { background: var(--rouge-pale); }
+  .petit { font-size: 0.85rem; margin-top: 0.75rem; }
+  .synthese .btn { margin-bottom: 0; }
+
+  table { width: 100%; border-collapse: collapse; padding: 0.25rem 1rem; }
+  th { text-align: left; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--gris); padding: 0.75rem 0 0.5rem; }
+  th + th { text-align: right; }
+  td { vertical-align: top; padding: 1rem 0; border-top: 1px solid var(--ligne); }
+  .statut { text-align: right; padding-left: 0.5rem; }
+  .statut :global(.icone) { width: 0.85rem; height: 0.85rem; stroke-width: 3; }
+
+  .critere { display: flex; gap: 0.75rem; }
+  .critere > div { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+  .numero {
+    display: grid; place-items: center; flex: none; width: 1.75rem; height: 1.75rem; border-radius: 50%;
+    font-size: 0.85rem; font-weight: 800;
+  }
+  .numero.ok { background: var(--vert-pale); color: var(--vert); }
+  .numero.manque { background: var(--rouge-pale); color: var(--rouge); }
+  .source { font-size: 0.8rem; color: var(--gris); margin-top: 0.125rem; }
+  .absence { font-size: 0.875rem; color: var(--rouge); margin-top: 0.375rem; }
+
+  summary { margin-top: 0.375rem; color: var(--cuivre-fonce); font-weight: 650; font-size: 0.9rem; cursor: pointer; list-style-position: inside; }
+  details ul { margin: 0.5rem 0 0; padding: 0; list-style: none; font-size: 0.85rem; }
+  details li { padding: 0.375rem 0 0.375rem 0.75rem; border-left: 2px solid var(--cuivre-pale); }
+  details .date { color: var(--gris); white-space: nowrap; }
 </style>

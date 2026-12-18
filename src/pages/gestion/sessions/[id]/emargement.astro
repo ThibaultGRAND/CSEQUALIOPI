@@ -3,6 +3,7 @@ import { networkInterfaces } from 'node:os';
 import QRCode from 'qrcode';
 import Layout from '../../../../layouts/Layout.astro';
 import { read } from '../../../../lib/db';
+import Icone from '../../../../components/Icone.astro';
 import { demiJourneeEnCours, libelleDemiJournee, type Programme, type Session } from '../../_gestion';
 
 if (Astro.locals.user?.role !== 'formateur') return Astro.redirect('/');
@@ -22,28 +23,48 @@ if (['localhost', '127.0.0.1', '[::1]'].includes(origine.hostname)) {
   if (ipLocale) origine.hostname = ipLocale;
 }
 const lien = demiJournee ? `${origine.origin}/emargement/${session.id}/${demiJournee}` : '';
-const qr = lien ? await QRCode.toString(lien, { type: 'svg', margin: 2, color: { dark: '#282e38', light: '#ffffff' } }) : '';
+const qr = lien ? await QRCode.toString(lien, { type: 'svg', margin: 1, color: { dark: '#282e38', light: '#ffffff' } }) : '';
 
 const presents = session.emargements
   .filter((e) => e.demiJournee === demiJournee)
   .map((e) => ({ nom: session.stagiaires.find((st) => st.id === e.stagiaireId)?.nom ?? e.stagiaireId, heure: e.horodatage.slice(11, 16) }));
+const total = session.stagiaires.length;
+const initiales = (nom: string) => nom.split(/\s+/).map((m) => m[0]).slice(0, 2).join('').toUpperCase();
 ---
 <Layout title="Émargement">
-  <a href={`/gestion/sessions/${session.id}`} class="muted">← {programme?.titre}</a>
+  <a href={`/gestion/sessions/${session.id}`} class="retour"><Icone nom="retour" />{programme?.titre}</a>
   {!demiJournee ? (
     <h1>Émargement</h1>
     <p class="card">Aucune demi-journée en cours : cette session n'a pas lieu aujourd'hui.</p>
   ) : (
-    <h1>Émargement · {libelleDemiJournee(demiJournee)}</h1>
-    <p>Scannez ce code avec l'appareil photo de votre téléphone.</p>
-    <div class="qr" set:html={qr} />
-    <p class="lien muted">{lien}</p>
+    <div class="ecran-qr">
+      <header class="entete">
+        <span class="surtitre">Émargement · {libelleDemiJournee(demiJournee).split(', ')[1]}</span>
+        <h1>{programme?.titre}</h1>
+        <p class="muted">{libelleDemiJournee(demiJournee).split(', ')[0]} · {session.lieu}</p>
+      </header>
 
-    <h2>Présents : <span id="compte">{presents.length}</span> / {session.stagiaires.length}</h2>
-    <ul id="presents" class="card" data-url={`/api/gestion/presents/${session.id}/${demiJournee}`}>
-      {presents.map((p) => <li>{p.nom} <span class="muted">{p.heure}</span></li>)}
-    </ul>
-    <p class="muted">La liste se met à jour toute seule.</p>
+      <section class="card code">
+        <div class="qr" set:html={qr} />
+        <p class="consigne"><Icone nom="qr" />Ouvrez l'appareil photo et visez le code</p>
+        <p class="lien">{lien}</p>
+      </section>
+
+      <section class="card salle" aria-live="polite">
+        <div class="tete">
+          <h2>Présents</h2>
+          <span class="direct"><span class="point" aria-hidden="true"></span>En direct</span>
+        </div>
+        <p class="compteur chiffres"><span id="compte">{presents.length}</span><span class="sur"> / {total}</span></p>
+        <div class="barre" aria-hidden="true"><span id="barre" style={`width:${(presents.length / total) * 100}%`}></span></div>
+        <ul id="presents" data-url={`/api/gestion/presents/${session.id}/${demiJournee}`}>
+          {presents.map((p) => (
+            <li><span class="avatar">{initiales(p.nom)}</span><span class="nom">{p.nom}</span><span class="heure chiffres">{p.heure}</span></li>
+          ))}
+        </ul>
+        <p id="vide" class="vide" hidden={presents.length > 0}>En attente du premier émargement…</p>
+      </section>
+    </div>
   )}
 </Layout>
 
@@ -51,19 +72,30 @@ const presents = session.emargements
   // Rafraîchit la liste des présents toutes les 3 secondes
   const liste = document.getElementById('presents');
   const compte = document.getElementById('compte');
-  if (liste && compte) {
+  const barre = document.getElementById('barre');
+  const vide = document.getElementById('vide');
+  const initiales = (nom: string) => nom.split(/\s+/).map((m) => m[0]).slice(0, 2).join('').toUpperCase();
+  const element = (balise: string, classe: string, texte: string) => {
+    const e = document.createElement(balise);
+    e.className = classe;
+    e.textContent = texte;
+    return e;
+  };
+  if (liste && compte && barre && vide) {
     setInterval(async () => {
       const reponse = await fetch(liste.dataset.url!);
       if (!reponse.ok) return;
-      const { presents } = (await reponse.json()) as { presents: { nom: string; heure: string }[] };
+      const { presents, total } = (await reponse.json()) as { presents: { nom: string; heure: string }[]; total: number };
       compte.textContent = String(presents.length);
+      barre.style.width = `${(presents.length / total) * 100}%`;
+      vide.hidden = presents.length > 0;
+      // Les attributs de portée d'Astro sont recopiés pour garder le style des lignes
+      const portee = [...liste.attributes].find((a) => a.name.startsWith('data-astro-cid'))?.name;
       liste.replaceChildren(
         ...presents.map((p) => {
           const li = document.createElement('li');
-          const heure = document.createElement('span');
-          heure.className = 'muted';
-          heure.textContent = p.heure;
-          li.append(`${p.nom} `, heure);
+          li.append(element('span', 'avatar', initiales(p.nom)), element('span', 'nom', p.nom), element('span', 'heure chiffres', p.heure));
+          if (portee) [li, ...li.children].forEach((e) => e.setAttribute(portee, ''));
           return li;
         }),
       );
@@ -72,10 +104,40 @@ const presents = session.emargements
 </script>
 
 <style>
-  .qr { background: var(--blanc); border-radius: var(--radius); padding: 0.5rem; max-width: 420px; margin: 0 auto; }
+  .entete h1 { margin-bottom: 0.25rem; }
+  .entete p { margin: 0 0 0.5rem; }
+
+  .code { text-align: center; padding: 1.25rem; }
+  .qr { max-width: 380px; margin: 0 auto; }
   .qr :global(svg) { display: block; width: 100%; height: auto; }
-  .lien { text-align: center; word-break: break-all; font-size: 0.8rem; }
-  #presents { list-style: none; }
-  #presents li { padding: 0.4rem 0; font-weight: 600; }
-  #presents li + li { border-top: 1px solid #eee; }
+  .consigne { display: inline-flex; align-items: center; gap: 0.5rem; margin: 1rem 0 0.25rem; font-weight: 650; }
+  .consigne :global(.icone) { color: var(--cuivre-fonce); }
+  .lien { margin: 0; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 0.72rem; color: var(--gris-clair); word-break: break-all; }
+
+  .salle { padding: 1.25rem; }
+  .tete { display: flex; align-items: center; justify-content: space-between; }
+  .tete h2 { margin: 0; }
+  .direct { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.75rem; font-weight: 700; color: var(--vert); text-transform: uppercase; letter-spacing: 0.06em; }
+  .point { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--vert); animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.3; } }
+  .compteur { margin: 0.5rem 0; font-size: 3rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+  .compteur .sur { font-size: 1.5rem; color: var(--gris-clair); font-weight: 700; }
+  .barre { height: 8px; border-radius: 4px; background: var(--creme); overflow: hidden; margin-bottom: 1rem; }
+  .barre span { display: block; height: 100%; background: var(--vert); border-radius: 4px; transition: width 400ms ease-out; }
+
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; align-items: center; gap: 0.75rem; padding: 0.625rem 0; border-top: 1px solid var(--ligne); animation: entree 300ms ease-out; }
+  li .nom { flex: 1; font-weight: 650; }
+  li .heure { color: var(--gris); font-size: 0.875rem; }
+  @keyframes entree { from { opacity: 0; transform: translateY(-4px); } }
+  .vide { margin: 0; padding: 1rem 0 0.25rem; border-top: 1px solid var(--ligne); color: var(--gris); text-align: center; font-size: 0.9rem; }
+
+  /* Sur grand écran (projection en salle) : QR code et présents côte à côte */
+  @media (min-width: 900px) {
+    :global(main):has(.ecran-qr) { max-width: 1100px; }
+    .ecran-qr { display: grid; grid-template-columns: 1.15fr 1fr; gap: 0 1.5rem; align-items: start; }
+    .entete { grid-column: 1 / -1; }
+    .ecran-qr .card { margin: 0; }
+    .qr { max-width: 460px; }
+  }
 </style>

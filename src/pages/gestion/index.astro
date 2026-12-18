@@ -1,32 +1,138 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import { read } from '../../lib/db';
-import { aujourdhui, periodeFr, type Programme, type Session } from './_gestion';
+import Icone from '../../components/Icone.astro';
+import Jauge from '../../components/Jauge.astro';
+import Kpi from '../../components/Kpi.astro';
+import NextUp from '../../components/NextUp.astro';
+import PageHeader from '../../components/PageHeader.astro';
+import { aujourdhui, dateFr, demiJourneeEnCours, libelleDemiJournee, periodeFr, type Programme, type Session } from './_gestion';
+import { criteresQualiopi } from './_qualiopi';
 
 if (Astro.locals.user?.role !== 'formateur') return Astro.redirect('/');
 
-const sessions = read<Session[]>('sessions');
+const sessions = read<Session[]>('sessions').sort((a, b) => a.dates[0].localeCompare(b.dates[0]));
 const programmes = read<Programme[]>('programmes');
 const jour = aujourdhui();
 const titre = (s: Session) => programmes.find((p) => p.id === s.programmeId)?.titre ?? s.programmeId;
+
+// Session du jour, mise en avant pour ouvrir l'émargement en un geste
+const duJour = sessions.find((s) => s.dates.includes(jour));
+const demiJournee = duJour && demiJourneeEnCours(duJour);
+const presents = duJour && demiJournee ? duJour.emargements.filter((e) => e.demiJournee === demiJournee).length : 0;
+
+// Prochaine session à venir
+const prochaine = sessions.find((s) => s.dates[0] > jour);
+const joursAvant = prochaine
+  ? Math.round((new Date(`${prochaine.dates[0]}T12:00:00`).getTime() - new Date(`${jour}T12:00:00`).getTime()) / 86_400_000)
+  : 0;
+const sansConvocation = prochaine
+  ? prochaine.stagiaires.filter((st) => !prochaine.documents.some((d) => d.type === 'convocation' && d.stagiaireId === st.id)).length
+  : 0;
+
+const criteres = criteresQualiopi();
+const couverts = criteres.filter((c) => c.preuves.length > 0).length;
+const documents = sessions.reduce((n, s) => n + s.documents.length, 0);
+
+const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const jourMois = (iso: string) => ({ jour: Number(iso.slice(8, 10)), mois: MOIS[Number(iso.slice(5, 7)) - 1] });
 ---
 <Layout title="Gestion">
-  <h1>Gestion</h1>
+  <PageHeader surtitre="Espace formateur" titre="Gestion" sousTitre="Sessions, émargements et preuves Qualiopi" />
 
-  <a class="btn btn-primary" href="/gestion/qualiopi">Dossier d'audit Qualiopi</a>
+  <div class="kpis">
+    {duJour && demiJournee && (
+      <Kpi valeur={`${presents} / ${duJour.stagiaires.length}`} libelle="Présents" detail={libelleDemiJournee(demiJournee).split(', ')[1]} statut={presents === duJour.stagiaires.length ? 'ok' : 'attention'} />
+    )}
+    <Kpi valeur={sessions.filter((s) => s.dates.at(-1)! >= jour).length} libelle="Sessions à venir" detail="en cours comprises" />
+    <Kpi valeur={`${couverts} / ${criteres.length}`} libelle="Critères Qualiopi" statut={couverts === criteres.length ? 'ok' : 'attention'} />
+    <Kpi valeur={documents} libelle="Documents générés" detail="convocations et attestations" />
+  </div>
 
-  <h2>Sessions</h2>
-  {sessions.map((s) => (
-    <a class="card session" href={`/gestion/sessions/${s.id}`}>
-      {s.dates.includes(jour) && <span class="tag tag-validee">En cours aujourd'hui</span>}
-      <strong>{titre(s)}</strong>
-      <span class="muted">{periodeFr(s.dates)} · {s.lieu}</span>
-      <span class="muted">{s.stagiaires.length} stagiaire{s.stagiaires.length > 1 ? 's' : ''}</span>
+  <div class="grille">
+    {duJour && (
+      <section class="card du-jour">
+        <span class="tag en-cours"><span class="point" aria-hidden="true"></span>En cours aujourd'hui</span>
+        <h2>{titre(duJour)}</h2>
+        <p class="infos">
+          <span><Icone nom="lieu" />{duJour.lieu}</span>
+          <span><Icone nom="groupe" />{duJour.stagiaires.length} stagiaires</span>
+        </p>
+        {demiJournee && (
+          <a class="btn btn-accent btn-ligne" href={`/gestion/sessions/${duJour.id}/emargement`}><Icone nom="qr" />Ouvrir l'émargement</a>
+        )}
+        <a class="btn btn-ligne secondaire" href={`/gestion/sessions/${duJour.id}`}>Voir la session</a>
+      </section>
+    )}
+
+    {prochaine && (
+      <NextUp
+        surtitre="Prochaine session"
+        titre={titre(prochaine)}
+        date={`${dateFr(prochaine.dates[0])} · ${prochaine.lieu}`}
+        detail={sansConvocation > 0
+          ? `${sansConvocation} convocation${sansConvocation > 1 ? 's' : ''} à générer`
+          : 'Toutes les convocations sont générées'}
+        tag={{ libelle: `Dans ${joursAvant} jour${joursAvant > 1 ? 's' : ''}`, variante: joursAvant <= 7 ? 'urgent' : joursAvant <= 30 ? 'attention' : 'neutre' }}
+        action={{ libelle: 'Préparer la session', href: `/gestion/sessions/${prochaine.id}` }}
+      />
+    )}
+
+    <a class="card qualiopi" href="/gestion/qualiopi">
+      <Jauge valeur={(couverts / criteres.length) * 100} taille={88} />
+      <span class="texte">
+        <span class="surtitre">Qualité</span>
+        <strong>Dossier d'audit Qualiopi</strong>
+        <span class="muted chiffres">{couverts} critères sur {criteres.length} prouvés</span>
+      </span>
+      <Icone nom="chevron" class="chevron" />
     </a>
-  ))}
+  </div>
+
+  <h2>Toutes les sessions</h2>
+  <div class="grille">
+    {sessions.map((s) => {
+      const debut = jourMois(s.dates[0]);
+      return (
+        <a class="card session" href={`/gestion/sessions/${s.id}`}>
+          <span class="date chiffres" aria-hidden="true"><strong>{debut.jour}</strong>{debut.mois}</span>
+          <span class="texte">
+            <strong>{titre(s)}</strong>
+            <span class="muted">{periodeFr(s.dates)}</span>
+            <span class="muted">{s.lieu} · {s.stagiaires.length} stagiaire{s.stagiaires.length > 1 ? 's' : ''}</span>
+          </span>
+          {s.dates.includes(jour) ? <span class="tag tag-validee">Aujourd'hui</span> : <Icone nom="chevron" class="chevron" />}
+        </a>
+      );
+    })}
+  </div>
 </Layout>
 
 <style>
-  .session { display: flex; flex-direction: column; gap: 0.3rem; text-decoration: none; }
-  .session .tag { align-self: flex-start; }
+  .grille { margin: 0.75rem 0; }
+
+  /* Carte « session du jour » : la seule zone sombre de l'écran, pour guider l'œil */
+  .du-jour { background: var(--nuit); color: var(--blanc); border-color: var(--nuit); padding: 1.25rem; box-shadow: var(--ombre-forte); }
+  .du-jour h2 { margin: 0.75rem 0 0.5rem; font-size: 1.3rem; }
+  .en-cours { background: rgb(255 255 255 / 0.1); color: var(--blanc); }
+  .point { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: #6fcf97; animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.35; } }
+  .infos { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; color: rgb(255 255 255 / 0.75); font-size: 0.9rem; }
+  .infos span { display: inline-flex; align-items: center; gap: 0.375rem; }
+  .infos :global(.icone) { width: 1rem; height: 1rem; }
+  .du-jour .btn { margin: 0.75rem 0 0; }
+  .du-jour .secondaire { background: transparent; color: var(--blanc); border-color: rgb(255 255 255 / 0.25); }
+  .du-jour .secondaire:hover { border-color: rgb(255 255 255 / 0.5); }
+
+  .qualiopi, .session { display: flex; align-items: center; gap: 1rem; }
+  .texte { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.35; }
+  .texte .muted { font-size: 0.875rem; }
+  :global(.chevron) { color: var(--gris-clair); }
+
+  .date {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; flex: none;
+    width: 3.25rem; height: 3.5rem; border-radius: 12px; background: var(--creme);
+    font-size: 0.7rem; font-weight: 700; text-transform: uppercase; color: var(--cuivre-fonce); line-height: 1.1;
+  }
+  .date strong { font-size: 1.35rem; color: var(--nuit); }
 </style>

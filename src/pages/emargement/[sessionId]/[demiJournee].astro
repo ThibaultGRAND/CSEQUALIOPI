@@ -1,6 +1,7 @@
 ---
 import Layout from '../../../layouts/Layout.astro';
 import { read } from '../../../lib/db';
+import Icone from '../../../components/Icone.astro';
 import { demiJourneeValide, libelleDemiJournee, type Programme, type Session } from '../../gestion/_gestion';
 
 // Page ouverte par le stagiaire en scannant le QR code : pas de connexion.
@@ -13,41 +14,100 @@ const presents = new Map(
   (session?.emargements ?? []).filter((e) => e.demiJournee === demiJournee).map((e) => [e.stagiaireId, e.horodatage.slice(11, 16)]),
 );
 const confirme = session?.stagiaires.find((st) => st.id === Astro.url.searchParams.get('present'));
+const initiales = (nom: string) => nom.split(/\s+/).map((m) => m[0]).slice(0, 2).join('').toUpperCase();
 ---
 <Layout title="Émargement" nav={false}>
   {!valide || !session ? (
-    <h1>Émargement introuvable</h1>
-    <p class="muted">Ce QR code ne correspond à aucune demi-journée de formation. Demandez au formateur de l'afficher à nouveau.</p>
+    <div class="card centre">
+      <h1>Émargement introuvable</h1>
+      <p class="muted">Ce QR code ne correspond à aucune demi-journée de formation. Demandez au formateur de l'afficher à nouveau.</p>
+    </div>
   ) : confirme && presents.has(confirme.id) ? (
-    <div class="card merci">
-      <p class="coche" aria-hidden="true">✓</p>
-      <h1>Merci {confirme.nom}</h1>
-      <p>Votre présence est enregistrée à <strong>{presents.get(confirme.id)}</strong>.</p>
-      <p class="muted">{programme?.titre} · {libelleDemiJournee(demiJournee)}</p>
+    <div class="merci">
+      <span class="rond" aria-hidden="true"><Icone nom="check" /></span>
+      <h1>Merci, {confirme.nom}</h1>
+      <p>Votre présence est enregistrée à <strong class="chiffres">{presents.get(confirme.id)}</strong>.</p>
+      <p class="card recap">
+        <strong>{programme?.titre}</strong>
+        <span class="muted">{libelleDemiJournee(demiJournee)} · {session.lieu}</span>
+      </p>
+      <p class="muted petit">Vous pouvez fermer cette page.</p>
     </div>
   ) : (
-    <h1>Émargement</h1>
-    <p><strong>{programme?.titre}</strong><br /><span class="muted">{libelleDemiJournee(demiJournee)} · {session.lieu}</span></p>
-    <form method="post" action="/api/gestion/emargement">
-      <input type="hidden" name="sessionId" value={session.id} />
-      <input type="hidden" name="demiJournee" value={demiJournee} />
-      <p>Touchez votre nom :</p>
-      {session.stagiaires.map((st) => (
-        <label class="card nom">
-          <input type="radio" name="stagiaireId" value={st.id} required disabled={presents.has(st.id)} />
-          <span>{st.nom}{presents.has(st.id) && <small class="muted"> · déjà présent</small>}</span>
-        </label>
-      ))}
-      <button class="btn btn-accent">Je suis présent</button>
-    </form>
+    <>
+      <span class="surtitre">Émargement</span>
+      <h1>{programme?.titre}</h1>
+      <p class="quand"><Icone nom="calendrier" />{libelleDemiJournee(demiJournee)} · {session.lieu}</p>
+
+      <form method="post" action="/api/gestion/emargement">
+        <input type="hidden" name="sessionId" value={session.id} />
+        <input type="hidden" name="demiJournee" value={demiJournee} />
+        <fieldset>
+          <legend>Touchez votre nom</legend>
+          {session.stagiaires.map((st) => (
+            <label class="nom">
+              <input type="radio" name="stagiaireId" value={st.id} required disabled={presents.has(st.id)} />
+              <span class="avatar">{initiales(st.nom)}</span>
+              <span class="texte">{st.nom}{presents.has(st.id) && <small>Déjà présent · {presents.get(st.id)}</small>}</span>
+              <span class="coche" aria-hidden="true"><Icone nom="check" /></span>
+            </label>
+          ))}
+        </fieldset>
+        <div class="action">
+          <button class="btn btn-accent">Je suis présent</button>
+        </div>
+      </form>
+    </>
   )}
 </Layout>
 
 <style>
-  .nom { display: flex; align-items: center; gap: 0.8rem; margin: 0.5rem 0; font-weight: 600; cursor: pointer; }
-  .nom input { width: 1.6rem; height: 1.6rem; flex: none; }
-  .nom:has(input:checked) { outline: 3px solid var(--cuivre); }
-  .nom:has(input:disabled) { opacity: 0.6; }
-  .merci { text-align: center; padding: 2rem 1rem; }
-  .coche { font-size: 4rem; line-height: 1; margin: 0; color: var(--vert); }
+  .centre { text-align: center; padding: 2rem 1.25rem; }
+  .quand { display: flex; align-items: center; gap: 0.5rem; color: var(--gris); margin-top: -0.5rem; }
+  .quand :global(.icone) { color: var(--cuivre-fonce); }
+
+  fieldset { border: 0; margin: 1.5rem 0 0; padding: 0; }
+  legend { padding: 0; margin-bottom: 0.5rem; font-weight: 700; }
+
+  /* Tuiles de nom : toute la carte est cliquable */
+  .nom {
+    position: relative; display: flex; align-items: center; gap: 0.875rem;
+    margin: 0.5rem 0; padding: 0.875rem 1rem; min-height: 4.25rem;
+    background: var(--blanc); border: 2px solid transparent; border-radius: var(--radius); box-shadow: var(--ombre);
+    font-weight: 650; cursor: pointer; transition: border-color 150ms ease-out, background-color 150ms ease-out;
+  }
+  .nom input { position: absolute; opacity: 0; pointer-events: none; }
+  .nom .texte { flex: 1; display: flex; flex-direction: column; line-height: 1.3; }
+  .nom small { font-weight: 600; color: var(--vert); }
+  .coche {
+    display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%;
+    border: 2px solid var(--ligne); color: transparent; transition: all 150ms ease-out;
+  }
+  .coche :global(.icone) { width: 1rem; height: 1rem; stroke-width: 3; }
+  .nom:has(input:checked) { border-color: var(--cuivre); background: #fffaf5; }
+  .nom:has(input:checked) .coche { background: var(--nuit); border-color: var(--nuit); color: var(--blanc); }
+  .nom:has(input:focus-visible) { box-shadow: var(--focus); }
+  .nom:has(input:disabled) { cursor: default; box-shadow: none; background: transparent; border-color: var(--ligne); }
+  .nom:has(input:disabled) .avatar { background: var(--vert-pale); color: var(--vert); }
+  .nom:has(input:disabled) .coche { background: var(--vert); border-color: var(--vert); color: var(--blanc); }
+
+  /* Bouton toujours visible en bas de l'écran du téléphone */
+  .action {
+    position: sticky; bottom: 0; margin: 0 -1rem; padding: 0.5rem 1rem calc(1rem + env(safe-area-inset-bottom));
+    background: linear-gradient(to bottom, rgb(251 244 238 / 0), var(--creme) 35%);
+  }
+  .action .btn { margin: 0.5rem 0 0; min-height: 3.75rem; font-size: 1.1rem; box-shadow: var(--ombre-forte); }
+
+  .merci { text-align: center; padding-top: 2.5rem; }
+  .rond {
+    display: inline-grid; place-items: center; width: 5.5rem; height: 5.5rem; border-radius: 50%;
+    background: var(--vert); color: var(--blanc); box-shadow: 0 8px 24px rgb(38 104 63 / 0.3);
+    animation: apparition 450ms cubic-bezier(0.2, 0.9, 0.3, 1.3);
+  }
+  .rond :global(.icone) { width: 2.75rem; height: 2.75rem; stroke-width: 2.5; }
+  @keyframes apparition { from { transform: scale(0.4); opacity: 0; } }
+  .merci h1 { margin: 1.25rem 0 0.5rem; font-size: 2rem; }
+  .recap { display: flex; flex-direction: column; gap: 0.25rem; margin: 1.5rem 0 1rem; }
+  .recap .muted { font-size: 0.9rem; }
+  .petit { font-size: 0.85rem; }
 </style>

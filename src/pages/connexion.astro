@@ -6,14 +6,46 @@ import type { User } from '../lib/session';
 const users = read<User[]>('users');
 const formateur = users.find((u) => u.role === 'formateur');
 const elus = users.filter((u) => u.role === 'elu');
+const initiales = (nom: string) => nom.split(/\s+/).map((m) => m[0]).slice(0, 2).join('').toUpperCase();
+const chevron = '<path d="m9 6 6 6-6 6"/>';
 ---
 <Layout title="Connexion" nav={false}>
-  <h1>CSE Compétences</h1>
-  <p class="muted">Votre copilote de mandat. Démo : choisissez un profil.</p>
+  <section class="accueil">
+    <span class="surtitre">CSE Compétences</span>
+    <h1>Votre copilote de mandat</h1>
+    <p class="muted">Démo : choisissez un profil pour entrer.</p>
+  </section>
+
   {formateur && (
-    <a class="btn btn-primary" href={`/api/connexion?user=${formateur.id}`}>Entrer comme formateur<br /><small>{formateur.nom}</small></a>
+    <>
+      <h2>Formateur</h2>
+      <a class="card profil profil-formateur" href={`/api/connexion?user=${formateur.id}`}>
+        <span class="avatar">{initiales(formateur.nom)}</span>
+        <span class="texte"><strong>{formateur.nom}</strong><span>Entrer comme formateur</span></span>
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true" set:html={chevron} />
+      </a>
+    </>
   )}
+
+  <h2>Élus</h2>
   {elus.map((u) => (
-    <a class="btn" href={`/api/connexion?user=${u.id}`}>Entrer comme élu<br /><small>{u.nom} — {u.entreprise}</small></a>
+    <a class="card profil" href={`/api/connexion?user=${u.id}`}>
+      <span class="avatar">{initiales(u.nom)}</span>
+      <span class="texte"><strong>{u.nom}</strong><span class="muted">{u.entreprise ?? 'Entrer comme élu'}</span></span>
+      <svg class="icone" viewBox="0 0 24 24" aria-hidden="true" set:html={chevron} />
+    </a>
   ))}
 </Layout>
+
+<style>
+  .accueil { padding: 1.5rem 0 0.5rem; }
+  .accueil h1 { font-size: 2rem; margin-bottom: 0.5rem; }
+  h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--gris); margin: 1.75rem 0 0.5rem; }
+  .profil { display: flex; align-items: center; gap: 0.875rem; margin: 0.5rem 0; padding: 0.875rem 1rem; min-height: 4.25rem; }
+  .profil .texte { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.3; }
+  .profil .texte span { font-size: 0.875rem; }
+  .profil .icone { color: var(--gris-clair); }
+  .profil-formateur { background: var(--nuit); color: var(--blanc); border-color: var(--nuit); }
+  .profil-formateur .avatar { background: var(--cuivre); color: var(--nuit); }
+  .profil-formateur .texte span { color: rgb(255 255 255 / 0.75); }
+</style>
