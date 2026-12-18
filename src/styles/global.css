@@ -1,0 +1,69 @@
+/* Couleurs relevées sur les programmes PDF du client */
+:root {
+  --nuit: #282e38;
+  --cuivre: #c08a5a;
+  --creme: #fbf4ee;
+  --blanc: #ffffff;
+  --gris: #73767d;
+  --vert: #2e7d4f;
+  --orange: #c77a1a;
+  --rouge: #b83a2e;
+  --radius: 14px;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 18px;
+  color: var(--nuit);
+  background: var(--creme);
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; }
+main { max-width: 720px; margin: 0 auto; padding: 1rem 1rem 6rem; }
+h1 { font-size: 1.6rem; margin: 0.5rem 0 1rem; }
+h2 { font-size: 1.25rem; }
+a { color: var(--nuit); }
+.muted { color: var(--gris); }
+
+.topbar {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 0.75rem 1rem; background: var(--nuit); color: var(--blanc);
+}
+.topbar .logo { font-weight: 700; letter-spacing: 0.02em; }
+.topbar .logo em { color: var(--cuivre); font-weight: 400; }
+.topbar .user { color: var(--blanc); font-size: 0.8rem; opacity: 0.8; }
+
+.bottomnav {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+  background: var(--blanc); border-top: 1px solid #e4e4e6;
+}
+.bottomnav a {
+  padding: 0.9rem 0.25rem; text-align: center; text-decoration: none;
+  font-size: 0.85rem; color: var(--gris);
+}
+.bottomnav a.active { color: var(--cuivre); font-weight: 700; }
+
+/* Gros boutons, faciles à toucher */
+.btn {
+  display: block; width: 100%; margin: 0.75rem 0; padding: 1rem;
+  border: 2px solid var(--nuit); border-radius: var(--radius);
+  background: var(--blanc); color: var(--nuit);
+  font: inherit; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer;
+}
+.btn-primary { background: var(--nuit); color: var(--blanc); }
+.btn-accent { background: var(--cuivre); border-color: var(--cuivre); color: var(--blanc); }
+
+.card {
+  background: var(--blanc); border-radius: var(--radius);
+  padding: 1rem; margin: 0.75rem 0; box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+}
+
+/* Étiquettes */
+.tag { display: inline-block; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+.tag-validee { background: #dff3e6; color: var(--vert); }
+.tag-pair { background: #fdeedd; color: var(--orange); }
+.tag-alerte { background: #f8dedb; color: var(--rouge); }
+
+input, select, textarea {
+  width: 100%; padding: 0.8rem; font: inherit;
+  border: 1px solid #b3b5b8; border-radius: 10px; background: var(--blanc);
+}
+label { display: block; margin: 1rem 0 0.35rem; font-weight: 600; }

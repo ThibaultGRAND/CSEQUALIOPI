@@ -1,0 +1,58 @@
+[
+  {
+    "id": "q1", "theme": "Économique", "auteurId": "u4", "date": "2026-12-02",
+    "titre": "Le droit d'alerte peut-il bloquer une décision de l'employeur ?",
+    "texte": "La direction annonce la perte d'un gros client. Si on lance un droit d'alerte, est-ce que ça suspend leur projet de réorganisation ?",
+    "reponses": [
+      { "id": "r1", "auteurId": "u1", "statut": "validee", "article": "L2312-63",
+        "texte": "Non. Le droit d'alerte oblige l'employeur à s'expliquer et permet d'informer les dirigeants et les actionnaires, mais il ne suspend aucune décision. La perte d'un client important fait en revanche partie des faits qui permettent de le déclencher." }
+    ]
+  },
+  {
+    "id": "q2", "theme": "Consultations", "auteurId": "u3", "date": "2026-12-05",
+    "titre": "Combien de temps avons-nous pour rendre notre avis ?",
+    "texte": "On vient de recevoir les documents pour la consultation sur la situation économique. On a combien de temps ?",
+    "reponses": [
+      { "id": "r2", "auteurId": "u5", "statut": "pair", "article": null,
+        "texte": "Chez nous c'était un mois, mais on avait un accord d'entreprise." },
+      { "id": "r3", "auteurId": "u1", "statut": "validee", "article": "R2312-6",
+        "texte": "À défaut d'accord : 1 mois, porté à 2 mois si vous désignez un expert. Le délai court à partir de la mise à disposition des informations dans la BDESE. Sans avis à l'échéance, le CSE est réputé avoir rendu un avis négatif. Utilisez le Chrono pour suivre l'échéance." }
+    ]
+  },
+  {
+    "id": "q3", "theme": "Consultations", "auteurId": "u2", "date": "2026-12-12",
+    "titre": "Les informations transmises sont incomplètes, que faire ?",
+    "texte": "Il manque les chiffres de sous-traitance dans la BDESE. On peut quand même rendre un avis ?",
+    "reponses": [
+      { "id": "r4", "auteurId": "u4", "statut": "pair", "article": null,
+        "texte": "Demandez-les par écrit et faites-le noter dans le PV. Nous, ça avait suffi pour que la direction complète." }
+    ]
+  },
+  {
+    "id": "q4", "theme": "Budgets", "auteurId": "u5", "date": "2026-11-28",
+    "titre": "Peut-on transférer de l'argent du budget de fonctionnement vers les ASC ?",
+    "texte": "Il nous reste de l'argent sur le budget de fonctionnement en fin d'année.",
+    "reponses": [
+      { "id": "r5", "auteurId": "u1", "statut": "validee", "article": null,
+        "texte": "Oui, l'excédent annuel d'un budget peut être transféré vers l'autre, dans la limite de 10 % de cet excédent, par une délibération du CSE. Attention : un transfert vers les ASC peut vous faire perdre la prise en charge totale par l'employeur de votre part d'expertise." }
+    ]
+  },
+  {
+    "id": "q5", "theme": "Budgets", "auteurId": "u3", "date": "2026-12-09",
+    "titre": "Qui paie l'expert-comptable pour les orientations stratégiques ?",
+    "texte": "On veut se faire accompagner pour la consultation sur les orientations stratégiques.",
+    "reponses": [
+      { "id": "r6", "auteurId": "u1", "statut": "validee", "article": "L2315-80",
+        "texte": "80 % employeur, 20 % CSE sur son budget de fonctionnement, sauf accord d'entreprise différent. Si votre budget ne suffit pas, l'employeur prend tout en charge, à condition de ne pas avoir transféré d'excédent vers les ASC au cours des 3 années précédentes." }
+    ]
+  },
+  {
+    "id": "q6", "theme": "Économique", "auteurId": "u2", "date": "2026-12-15",
+    "titre": "Pourquoi regarder l'EBE plutôt que le résultat net ?",
+    "texte": "En formation on nous a parlé de l'EBE, je ne suis plus sûr de comprendre l'intérêt.",
+    "reponses": [
+      { "id": "r7", "auteurId": "u3", "statut": "pair", "article": null,
+        "texte": "L'EBE montre la performance du cœur de métier. Le résultat net peut être réduit par des amortissements, des provisions ou des refacturations du groupe." }
+    ]
+  }
+]

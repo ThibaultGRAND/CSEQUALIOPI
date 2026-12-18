@@ -1,0 +1,19 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { read } from '../lib/db';
+import type { User } from '../lib/session';
+
+const users = read<User[]>('users');
+const formateur = users.find((u) => u.role === 'formateur');
+const elus = users.filter((u) => u.role === 'elu');
+---
+<Layout title="Connexion" nav={false}>
+  <h1>CSE Compétences</h1>
+  <p class="muted">Votre copilote de mandat. Démo : choisissez un profil.</p>
+  {formateur && (
+    <a class="btn btn-primary" href={`/api/connexion?user=${formateur.id}`}>Entrer comme formateur<br /><small>{formateur.nom}</small></a>
+  )}
+  {elus.map((u) => (
+    <a class="btn" href={`/api/connexion?user=${u.id}`}>Entrer comme élu<br /><small>{u.nom} — {u.entreprise}</small></a>
+  ))}
+</Layout>

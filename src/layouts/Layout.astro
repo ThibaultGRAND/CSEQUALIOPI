@@ -1,0 +1,50 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  nav?: boolean;
+}
+const { title, nav = true } = Astro.props;
+const user = Astro.locals.user;
+const path = Astro.url.pathname;
+
+const liensElu = [
+  { href: '/communaute', label: 'Communauté' },
+  { href: '/chrono', label: 'Chrono' },
+  { href: '/modeles', label: 'Modèles' },
+  { href: '/veille', label: 'Veille' },
+];
+const liensFormateur = [
+  { href: '/communaute', label: 'Communauté' },
+  { href: '/communaute/a-valider', label: 'À valider' },
+  { href: '/gestion', label: 'Gestion' },
+  { href: '/veille', label: 'Veille' },
+];
+const liens = user?.role === 'formateur' ? liensFormateur : liensElu;
+const actif = (href: string) => path === href || (href !== '/communaute' && path.startsWith(href + '/'));
+---
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} · CSE Compétences</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <span class="logo">CSE <em>Compétences</em></span>
+      {user && <a class="user" href="/api/connexion">{user.nom} · changer</a>}
+    </header>
+    <main>
+      <slot />
+    </main>
+    {nav && user && (
+      <nav class="bottomnav">
+        {liens.map((l) => (
+          <a href={l.href} class={actif(l.href) ? 'active' : ''}>{l.label}</a>
+        ))}
+      </nav>
+    )}
+  </body>
+</html>

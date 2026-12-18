@@ -1,0 +1,14 @@
+[
+  { "id": "v1", "titre": "Prestations du CSE : la condition d'ancienneté est interdite", "date": "2026-12-01",
+    "resume": "Les CSE ne peuvent plus réserver leurs prestations aux salariés ayant une certaine ancienneté. Ils ont jusqu'au 31 décembre 2026 pour mettre leurs critères en conformité. Une modulation selon des critères sociaux (quotient familial) reste possible.",
+    "source": "Urssaf, Guide pratique CSE 2026" },
+  { "id": "v2", "titre": "Bons d'achat : le seuil d'exonération est de 200 € en 2026", "date": "2026-11-15",
+    "resume": "Sous 5 % du plafond mensuel de la Sécurité sociale par salarié et par an (200 € au 1er janvier 2026), les bons d'achat et cadeaux sont exonérés de cotisations. Au-delà, trois conditions doivent être réunies, sinon tout le montant est soumis dès le premier euro.",
+    "source": "Urssaf, Guide pratique CSE 2026" },
+  { "id": "v3", "titre": "Services à la personne : plafond d'aide de 2 591 € en 2026", "date": "2026-11-05",
+    "resume": "L'aide du CSE pour la garde d'enfants ou les services à la personne est exonérée dans la limite des frais réels et d'un plafond annuel de 2 591 € en 2026, en cumulant la participation du CSE et celle de l'employeur.",
+    "source": "Urssaf, Guide pratique CSE 2026" },
+  { "id": "v4", "titre": "Droit d'alerte économique : ce qu'il permet, et ce qu'il ne permet pas", "date": "2026-12-08",
+    "resume": "Le droit d'alerte oblige l'employeur à s'expliquer et permet d'informer les dirigeants et les actionnaires. Il ne suspend aucune décision. Les étapes : demande d'explications, rapport avec l'aide éventuelle d'un expert-comptable, transmission à l'employeur et au commissaire aux comptes.",
+    "source": "CSE Compétences" }
+]

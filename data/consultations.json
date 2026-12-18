@@ -1,0 +1,5 @@
+[
+  { "id": "c1", "userId": "u2", "type": "situation_economique", "dateMiseADisposition": "2026-12-01", "expertise": false },
+  { "id": "c2", "userId": "u2", "type": "orientations_strategiques", "dateMiseADisposition": "2026-11-20", "expertise": true },
+  { "id": "c3", "userId": "u3", "type": "politique_sociale", "dateMiseADisposition": "2026-11-25", "expertise": false }
+]

@@ -1,0 +1,33 @@
+[
+  {
+    "id": "s1", "programmeId": "eco", "dates": ["2026-12-17", "2026-12-18"], "lieu": "Lyon", "formateurId": "u1",
+    "stagiaires": [
+      { "id": "st1", "nom": "Julien Faure", "email": "julien.faure@exemple.fr", "entreprise": "Transports Vercors" },
+      { "id": "st2", "nom": "Amélie Roche", "email": "amelie.roche@exemple.fr", "entreprise": "Transports Vercors" },
+      { "id": "st3", "nom": "Thomas Girard", "email": "thomas.girard@exemple.fr", "entreprise": "Hôtel du Lac" },
+      { "id": "st4", "nom": "Invité de la démo", "email": "demo@exemple.fr", "entreprise": "CSE Compétences" }
+    ],
+    "documents": [
+      { "type": "convocation", "stagiaireId": "st1", "date": "2026-12-10" },
+      { "type": "convocation", "stagiaireId": "st2", "date": "2026-12-10" },
+      { "type": "convocation", "stagiaireId": "st3", "date": "2026-12-10" }
+    ],
+    "emargements": [
+      { "stagiaireId": "st1", "demiJournee": "2026-12-17-matin", "horodatage": "2026-12-17T09:02:00" },
+      { "stagiaireId": "st2", "demiJournee": "2026-12-17-matin", "horodatage": "2026-12-17T09:05:00" },
+      { "stagiaireId": "st3", "demiJournee": "2026-12-17-matin", "horodatage": "2026-12-17T09:11:00" },
+      { "stagiaireId": "st1", "demiJournee": "2026-12-17-apres-midi", "horodatage": "2026-12-17T13:58:00" },
+      { "stagiaireId": "st2", "demiJournee": "2026-12-17-apres-midi", "horodatage": "2026-12-17T14:01:00" },
+      { "stagiaireId": "st3", "demiJournee": "2026-12-17-apres-midi", "horodatage": "2026-12-17T14:03:00" }
+    ]
+  },
+  {
+    "id": "s2", "programmeId": "ssct", "dates": ["2027-01-11", "2027-01-12", "2027-01-13", "2027-01-14", "2027-01-15"], "lieu": "Grenoble", "formateurId": "u1",
+    "stagiaires": [
+      { "id": "st5", "nom": "Laura Mercier", "email": "laura.mercier@exemple.fr", "entreprise": "Clinique des Tilleuls" },
+      { "id": "st6", "nom": "Hugo Blanchard", "email": "hugo.blanchard@exemple.fr", "entreprise": "Imprimerie du Rhône" }
+    ],
+    "documents": [],
+    "emargements": []
+  }
+]

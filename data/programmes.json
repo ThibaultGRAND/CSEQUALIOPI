@@ -1,0 +1,18 @@
+[
+  { "id": "eco", "titre": "Formation économique", "jours": 2, "heures": 14, "public": "Membres élus du CSE",
+    "objectif": "Comprendre le fonctionnement économique et financier de l'entreprise pour exercer pleinement les attributions économiques." },
+  { "id": "ssct", "titre": "Santé, sécurité et conditions de travail", "jours": 5, "heures": 35, "public": "Membres élus du CSE",
+    "objectif": "Acquérir les compétences nécessaires pour prévenir les risques professionnels et améliorer la santé, la sécurité et les conditions de travail des salariés." },
+  { "id": "ssct-renouvellement", "titre": "Santé, sécurité et conditions de travail — renouvellement", "jours": 3, "heures": 21, "public": "Membres élus du CSE",
+    "objectif": "Actualiser et approfondir les compétences acquises en matière de santé, sécurité et conditions de travail." },
+  { "id": "referent-harcelement", "titre": "Référent lutte contre le harcèlement et les agissements sexistes", "jours": 1, "heures": 7, "public": "Membres élus du CSE",
+    "objectif": "Acquérir les compétences nécessaires pour remplir son rôle de référent lutte contre le harcèlement et les agissements sexistes." },
+  { "id": "tresorier", "titre": "Trésorier", "jours": 1, "heures": 7, "public": "Membres élus du CSE",
+    "objectif": "Maîtriser les missions et responsabilités du trésorier du CSE et gérer efficacement les budgets." },
+  { "id": "secretaire", "titre": "Secrétaire", "jours": 1, "heures": 7, "public": "Membres élus du CSE",
+    "objectif": "Maîtriser les missions et responsabilités du secrétaire du CSE, préparer les réunions et garantir la qualité du dialogue social." },
+  { "id": "rps", "titre": "Prévention des risques psychosociaux (RPS)", "jours": 1, "heures": 7, "public": "Tous salariés",
+    "objectif": "Identifier les RPS et leurs facteurs, comprendre le cadre juridique et participer à la démarche de prévention." },
+  { "id": "qvct", "titre": "Qualité de vie et des conditions de travail (QVCT)", "jours": 1, "heures": 7, "public": "Tous salariés",
+    "objectif": "Comprendre les enjeux de la QVCT, identifier les leviers d'action et participer à la construction d'un plan d'amélioration." }
+]

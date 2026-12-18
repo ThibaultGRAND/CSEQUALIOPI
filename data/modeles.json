@@ -1,0 +1,6 @@
+[
+  { "id": "m1", "titre": "Ordre du jour de réunion du CSE", "date": "2026-10-01", "resume": "Trame d'ordre du jour à compléter avec le président du CSE.", "fichier": null },
+  { "id": "m2", "titre": "Procès-verbal de réunion", "date": "2026-10-01", "resume": "Trame de PV : présents, points traités, votes, déclarations.", "fichier": null },
+  { "id": "m3", "titre": "Courrier de demande d'explications (droit d'alerte)", "date": "2026-10-15", "resume": "Première étape du droit d'alerte économique : demande écrite d'explications à l'employeur.", "fichier": null },
+  { "id": "m4", "titre": "Check-list d'inspection SSCT", "date": "2026-11-02", "resume": "Points à vérifier lors d'une visite d'inspection des locaux.", "fichier": null }
+]
