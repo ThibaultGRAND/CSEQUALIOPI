@@ -1,0 +1,81 @@
+---
+import { networkInterfaces } from 'node:os';
+import QRCode from 'qrcode';
+import Layout from '../../../../layouts/Layout.astro';
+import { read } from '../../../../lib/db';
+import { demiJourneeEnCours, libelleDemiJournee, type Programme, type Session } from '../../_gestion';
+
+if (Astro.locals.user?.role !== 'formateur') return Astro.redirect('/');
+
+const session = read<Session[]>('sessions').find((s) => s.id === Astro.params.id);
+if (!session) return Astro.redirect('/gestion');
+const programme = read<Programme[]>('programmes').find((p) => p.id === session.programmeId);
+const demiJournee = demiJourneeEnCours(session);
+
+// Le QR code doit être lisible depuis un téléphone : si la page est ouverte en « localhost »,
+// on met dans le QR code l'adresse du poste sur le réseau local.
+const origine = new URL(Astro.url.origin);
+if (['localhost', '127.0.0.1', '[::1]'].includes(origine.hostname)) {
+  const ipLocale = Object.values(networkInterfaces())
+    .flat()
+    .find((i) => i && i.family === 'IPv4' && !i.internal)?.address;
+  if (ipLocale) origine.hostname = ipLocale;
+}
+const lien = demiJournee ? `${origine.origin}/emargement/${session.id}/${demiJournee}` : '';
+const qr = lien ? await QRCode.toString(lien, { type: 'svg', margin: 2, color: { dark: '#282e38', light: '#ffffff' } }) : '';
+
+const presents = session.emargements
+  .filter((e) => e.demiJournee === demiJournee)
+  .map((e) => ({ nom: session.stagiaires.find((st) => st.id === e.stagiaireId)?.nom ?? e.stagiaireId, heure: e.horodatage.slice(11, 16) }));
+---
+<Layout title="Émargement">
+  <a href={`/gestion/sessions/${session.id}`} class="muted">← {programme?.titre}</a>
+  {!demiJournee ? (
+    <h1>Émargement</h1>
+    <p class="card">Aucune demi-journée en cours : cette session n'a pas lieu aujourd'hui.</p>
+  ) : (
+    <h1>Émargement · {libelleDemiJournee(demiJournee)}</h1>
+    <p>Scannez ce code avec l'appareil photo de votre téléphone.</p>
+    <div class="qr" set:html={qr} />
+    <p class="lien muted">{lien}</p>
+
+    <h2>Présents : <span id="compte">{presents.length}</span> / {session.stagiaires.length}</h2>
+    <ul id="presents" class="card" data-url={`/api/gestion/presents/${session.id}/${demiJournee}`}>
+      {presents.map((p) => <li>{p.nom} <span class="muted">{p.heure}</span></li>)}
+    </ul>
+    <p class="muted">La liste se met à jour toute seule.</p>
+  )}
+</Layout>
+
+<script>
+  // Rafraîchit la liste des présents toutes les 3 secondes
+  const liste = document.getElementById('presents');
+  const compte = document.getElementById('compte');
+  if (liste && compte) {
+    setInterval(async () => {
+      const reponse = await fetch(liste.dataset.url!);
+      if (!reponse.ok) return;
+      const { presents } = (await reponse.json()) as { presents: { nom: string; heure: string }[] };
+      compte.textContent = String(presents.length);
+      liste.replaceChildren(
+        ...presents.map((p) => {
+          const li = document.createElement('li');
+          const heure = document.createElement('span');
+          heure.className = 'muted';
+          heure.textContent = p.heure;
+          li.append(`${p.nom} `, heure);
+          return li;
+        }),
+      );
+    }, 3000);
+  }
+</script>
+
+<style>
+  .qr { background: var(--blanc); border-radius: var(--radius); padding: 0.5rem; max-width: 420px; margin: 0 auto; }
+  .qr :global(svg) { display: block; width: 100%; height: auto; }
+  .lien { text-align: center; word-break: break-all; font-size: 0.8rem; }
+  #presents { list-style: none; }
+  #presents li { padding: 0.4rem 0; font-weight: 600; }
+  #presents li + li { border-top: 1px solid #eee; }
+</style>

@@ -2,7 +2,7 @@
 import Layout from '../../../layouts/Layout.astro';
 import { read } from '../../../lib/db';
 import type { User } from '../../../lib/session';
-import { dateFr, periodeFr, type Programme, type Session } from '../_gestion';
+import { dateFr, demiJourneeEnCours, libelleDemiJournee, periodeFr, type Programme, type Session } from '../_gestion';
 
 if (Astro.locals.user?.role !== 'formateur') return Astro.redirect('/');
 
@@ -10,6 +10,8 @@ const session = read<Session[]>('sessions').find((s) => s.id === Astro.params.id
 if (!session) return Astro.redirect('/gestion');
 const programme = read<Programme[]>('programmes').find((p) => p.id === session.programmeId);
 const formateur = read<User[]>('users').find((u) => u.id === session.formateurId);
+const demiJournee = demiJourneeEnCours(session);
+const presences = (stagiaireId: string) => new Set(session.emargements.filter((e) => e.stagiaireId === stagiaireId).map((e) => e.demiJournee)).size;
 
 // Retour après génération d'un document
 const genere = Astro.url.searchParams.get('genere');
@@ -30,6 +32,12 @@ const urlPdf = (stagiaireId: string, type: string) => `/api/gestion/documents/${
     <p><strong>Formateur :</strong> {formateur?.nom ?? '—'}</p>
   </div>
 
+  {demiJournee ? (
+    <a class="btn btn-accent" href={`/gestion/sessions/${session.id}/emargement`}>Ouvrir l'émargement<br /><small>{libelleDemiJournee(demiJournee)}</small></a>
+  ) : (
+    <p class="muted">L'émargement s'ouvre pendant la session.</p>
+  )}
+
   {(genere === 'convocation' || genere === 'attestation') && stagiaireGenere && (
     <div class="card confirmation">
       <p><strong>{libelles[genere]} générée pour {stagiaireGenere.nom}.</strong></p>
@@ -42,6 +50,7 @@ const urlPdf = (stagiaireId: string, type: string) => `/api/gestion/documents/${
     <div class="card">
       <strong>{st.nom}</strong>
       <p class="muted">{st.entreprise} · {st.email}</p>
+      <p>Présences émargées : {presences(st.id)} / {session.dates.length * 2} demi-journées</p>
       {documentsDe(st.id).length > 0 && (
         <ul class="documents">
           {documentsDe(st.id).map((d) => (

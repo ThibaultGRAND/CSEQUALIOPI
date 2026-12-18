@@ -1,0 +1,53 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import { read } from '../../../lib/db';
+import { demiJourneeValide, libelleDemiJournee, type Programme, type Session } from '../../gestion/_gestion';
+
+// Page ouverte par le stagiaire en scannant le QR code : pas de connexion.
+const { sessionId, demiJournee = '' } = Astro.params;
+const session = read<Session[]>('sessions').find((s) => s.id === sessionId);
+const valide = session && demiJourneeValide(session, demiJournee);
+const programme = session && read<Programme[]>('programmes').find((p) => p.id === session.programmeId);
+
+const presents = new Map(
+  (session?.emargements ?? []).filter((e) => e.demiJournee === demiJournee).map((e) => [e.stagiaireId, e.horodatage.slice(11, 16)]),
+);
+const confirme = session?.stagiaires.find((st) => st.id === Astro.url.searchParams.get('present'));
+---
+<Layout title="Émargement" nav={false}>
+  {!valide || !session ? (
+    <h1>Émargement introuvable</h1>
+    <p class="muted">Ce QR code ne correspond à aucune demi-journée de formation. Demandez au formateur de l'afficher à nouveau.</p>
+  ) : confirme && presents.has(confirme.id) ? (
+    <div class="card merci">
+      <p class="coche" aria-hidden="true">✓</p>
+      <h1>Merci {confirme.nom}</h1>
+      <p>Votre présence est enregistrée à <strong>{presents.get(confirme.id)}</strong>.</p>
+      <p class="muted">{programme?.titre} · {libelleDemiJournee(demiJournee)}</p>
+    </div>
+  ) : (
+    <h1>Émargement</h1>
+    <p><strong>{programme?.titre}</strong><br /><span class="muted">{libelleDemiJournee(demiJournee)} · {session.lieu}</span></p>
+    <form method="post" action="/api/gestion/emargement">
+      <input type="hidden" name="sessionId" value={session.id} />
+      <input type="hidden" name="demiJournee" value={demiJournee} />
+      <p>Touchez votre nom :</p>
+      {session.stagiaires.map((st) => (
+        <label class="card nom">
+          <input type="radio" name="stagiaireId" value={st.id} required disabled={presents.has(st.id)} />
+          <span>{st.nom}{presents.has(st.id) && <small class="muted"> · déjà présent</small>}</span>
+        </label>
+      ))}
+      <button class="btn btn-accent">Je suis présent</button>
+    </form>
+  )}
+</Layout>
+
+<style>
+  .nom { display: flex; align-items: center; gap: 0.8rem; margin: 0.5rem 0; font-weight: 600; cursor: pointer; }
+  .nom input { width: 1.6rem; height: 1.6rem; flex: none; }
+  .nom:has(input:checked) { outline: 3px solid var(--cuivre); }
+  .nom:has(input:disabled) { opacity: 0.6; }
+  .merci { text-align: center; padding: 2rem 1rem; }
+  .coche { font-size: 4rem; line-height: 1; margin: 0; color: var(--vert); }
+</style>
