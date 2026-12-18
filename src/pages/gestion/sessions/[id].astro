@@ -2,153 +2,230 @@
 import Layout from '../../../layouts/Layout.astro';
 import { read } from '../../../lib/db';
 import type { User } from '../../../lib/session';
+import { avancement, type EtatEtape, type StatutSession } from '../../../lib/avancement';
 import Icone from '../../../components/Icone.astro';
-import Stepper, { type Etape } from '../../../components/Stepper.astro';
+import Jauge from '../../../components/Jauge.astro';
+import NextUp from '../../../components/NextUp.astro';
+import Stepper, { type EtatEtape as EtatStepper } from '../../../components/Stepper.astro';
+import Tag, { type VarianteTag } from '../../../components/Tag.astro';
 import { demiJourneeEnCours, libelleDemiJournee, periodeFr, type Programme, type Session } from '../_gestion';
 
 if (Astro.locals.user?.role !== 'formateur') return Astro.redirect('/');
 
 const session = read<Session[]>('sessions').find((s) => s.id === Astro.params.id);
 if (!session) return Astro.redirect('/gestion');
-const programme = read<Programme[]>('programmes').find((p) => p.id === session.programmeId);
+const programmes = read<Programme[]>('programmes');
 const users = read<User[]>('users');
+const programme = programmes.find((p) => p.id === session.programmeId);
 const formateur = users.find((u) => u.id === session.formateurId);
+const av = avancement(session, { users, programmes });
 const demiJournee = demiJourneeEnCours(session);
+const action = av.prochaineAction;
 
-// Les demi-journées de la session, dans l'ordre, pour afficher la présence point par point
-const demiJournees = session.dates.flatMap((d) => [`${d}-matin`, `${d}-apres-midi`]);
-const emargee = (stagiaireId: string, dj: string) =>
-  session.emargements.some((e) => e.stagiaireId === stagiaireId && e.demiJournee === dj);
+const variantes: Record<StatutSession, VarianteTag> = { 'à venir': 'neutre', 'en cours': 'attention', terminée: 'ok' };
+const versStepper: Record<EtatEtape, EtatStepper> = { faite: 'fait', 'en cours': 'en-cours', 'à faire': 'a-faire' };
 
-// Retour après génération d'un document
-const genere = Astro.url.searchParams.get('genere');
-const stagiaireGenere = session.stagiaires.find((st) => st.id === Astro.url.searchParams.get('stagiaire'));
-const compte = Astro.url.searchParams.get('compte');
-const libelles = { convocation: 'Convocation', attestation: 'Attestation de fin de formation' } as const;
+// Messages après une action (génération, création de comptes, création de la session)
+const params = Astro.url.searchParams;
+const genere = params.get('genere');
+const nomDe = (id: string) => session.stagiaires.find((st) => st.id === id)?.nom;
+const ids = (cle: string) => (params.get(cle) ?? '').split(',').filter((id) => nomDe(id));
+const generes = ids('stagiaires');
+const comptes = ids('comptes');
+const liste = (noms: (string | undefined)[]) => noms.join(', ').replace(/, ([^,]*)$/, ' et $1');
 
-const dernier = (stagiaireId: string, type: 'convocation' | 'attestation') =>
+const doc = (stagiaireId: string, type: 'convocation' | 'attestation') =>
   session.documents.filter((d) => d.stagiaireId === stagiaireId && d.type === type).at(-1);
 const urlPdf = (stagiaireId: string, type: string) => `/api/gestion/documents/${session.id}/${stagiaireId}/${type}`;
-const dateCourte = (iso: string) =>
-  new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
-
-// Parcours du stagiaire : Convocation → Émargement → Attestation → Accès communauté.
-// La première étape non faite est « en cours ».
-function parcours(stagiaireId: string, nom: string, presences: number): Etape[] {
-  const convocation = dernier(stagiaireId, 'convocation');
-  const attestation = dernier(stagiaireId, 'attestation');
-  const etapes: Etape[] = [
-    { libelle: 'Convocation', etat: convocation ? 'fait' : 'a-faire', detail: convocation && dateCourte(convocation.date) },
-    { libelle: 'Émargement', etat: presences === demiJournees.length ? 'fait' : 'a-faire', detail: `${presences} / ${demiJournees.length}` },
-    { libelle: 'Attestation', etat: attestation ? 'fait' : 'a-faire', detail: attestation && dateCourte(attestation.date) },
-    { libelle: 'Accès communauté', etat: users.some((u) => u.role === 'elu' && u.nom === nom) ? 'fait' : 'a-faire' },
-  ];
-  const enCours = etapes.find((e) => e.etat === 'a-faire');
-  if (enCours) enCours.etat = 'en-cours';
-  return etapes;
-}
+const dateCourte = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+const presences = (stagiaireId: string) =>
+  new Set(session.emargements.filter((e) => e.stagiaireId === stagiaireId && av.demiJourneesCommencees.includes(e.demiJournee)).map((e) => e.demiJournee)).size;
+const attendues = av.demiJourneesCommencees.length;
+const aCompte = (nom: string) => users.some((u) => u.role === 'elu' && u.nom === nom);
 const initiales = (nom: string) => nom.split(/\s+/).map((m) => m[0]).slice(0, 2).join('').toUpperCase();
+const libelleType = { convocation: 'la convocation', attestation: "l'attestation de fin de formation" } as const;
 ---
 <Layout title={programme?.titre ?? 'Session'}>
   <a href="/gestion" class="retour"><Icone nom="retour" />Sessions</a>
   <span class="surtitre">Session de formation</span>
   <h1>{programme?.titre}</h1>
 
-  {(genere === 'convocation' || genere === 'attestation') && stagiaireGenere && (
+  {params.get('creee') && (
+    <div class="card succes" role="status"><Icone nom="check" /><strong>Session créée. Commencez par générer les convocations.</strong></div>
+  )}
+  {(genere === 'convocation' || genere === 'attestation') && generes.length > 0 && (
     <div class="card succes" role="status">
       <Icone nom="check" />
       <div class="corps">
-        <strong>{libelles[genere]} générée pour {stagiaireGenere.nom}</strong>
-        {compte === 'cree' && <p class="compte"><Icone nom="groupe" />Accès à la communauté créé pour {stagiaireGenere.nom}</p>}
-        {compte === 'existant' && <p class="compte"><Icone nom="groupe" />Accès à la communauté déjà actif pour {stagiaireGenere.nom}</p>}
-        <a class="btn btn-primary btn-ligne" href={urlPdf(stagiaireGenere.id, genere)} target="_blank"><Icone nom="externe" />Ouvrir le PDF</a>
+        <strong>
+          {generes.length === 1
+            ? `${genere === 'convocation' ? 'Convocation générée' : 'Attestation de fin de formation générée'} pour ${nomDe(generes[0])}`
+            : `${generes.length} ${genere === 'convocation' ? 'convocations générées' : 'attestations générées'}`}
+        </strong>
+        <div class="pdfs">
+          {generes.map((id) => (
+            <a class="btn btn-ligne pdf" href={urlPdf(id, genere)} target="_blank"><Icone nom="externe" />{generes.length === 1 ? 'Ouvrir le PDF' : nomDe(id)}</a>
+          ))}
+        </div>
+        {genere === 'attestation' && comptes.length === 0 && (
+          <p class="compte"><Icone nom="groupe" />Accès à la communauté déjà actif pour {liste(generes.map(nomDe))}</p>
+        )}
       </div>
     </div>
   )}
-
-  <dl class="card infos">
-    <div><dt><Icone nom="calendrier" /><span class="sr">Dates</span></dt><dd>{periodeFr(session.dates)}</dd></div>
-    {programme && <div><dt><Icone nom="horloge" /><span class="sr">Durée</span></dt><dd>{programme.heures} heures · {programme.jours} jour{programme.jours > 1 ? 's' : ''}</dd></div>}
-    <div><dt><Icone nom="lieu" /><span class="sr">Lieu</span></dt><dd>{session.lieu}</dd></div>
-    <div><dt><Icone nom="personne" /><span class="sr">Formateur</span></dt><dd>{formateur?.nom ?? '—'}</dd></div>
-  </dl>
-
-  {demiJournee ? (
-    <a class="btn btn-accent btn-ligne" href={`/gestion/sessions/${session.id}/emargement`}>
-      <Icone nom="qr" />
-      <span>Ouvrir l'émargement<small>{libelleDemiJournee(demiJournee)}</small></span>
-    </a>
-  ) : (
-    <p class="muted note">L'émargement s'ouvre pendant la session.</p>
+  {comptes.length > 0 && (
+    <p class="card compte-cree" role="status"><Icone nom="groupe" />Accès à la communauté créé pour {liste(comptes.map(nomDe))}</p>
   )}
 
+  <section class="card resume">
+    <Jauge valeur={av.pourcentage} libelle="Avancement" taille={104} />
+    <div class="infos">
+      <Tag variante={variantes[av.statut]} point>{av.statut.charAt(0).toUpperCase() + av.statut.slice(1)}</Tag>
+      <p><Icone nom="calendrier" />{periodeFr(session.dates)}</p>
+      {programme && <p><Icone nom="horloge" />{programme.heures} heures · {programme.jours} jour{programme.jours > 1 ? 's' : ''}</p>}
+      <p><Icone nom="lieu" />{session.lieu}</p>
+      <p><Icone nom="personne" />{formateur?.nom ?? '—'}</p>
+    </div>
+  </section>
+
+  <NextUp surtitre="Prochaine action" titre={action.libelle} tag={action.etape === null ? { libelle: 'Complet', variante: 'ok' } : undefined}>
+    {action.etape === 'convocations' && (
+      <form method="post" action="/api/gestion/documents">
+        <input type="hidden" name="sessionId" value={session.id} />
+        <input type="hidden" name="stagiaireId" value="tous" />
+        <button class="btn btn-primary btn-ligne" name="type" value="convocation"><Icone nom="fichier" />Générer les convocations</button>
+      </form>
+    )}
+    {action.etape === 'attestations' && (
+      <form method="post" action="/api/gestion/documents">
+        <input type="hidden" name="sessionId" value={session.id} />
+        <input type="hidden" name="stagiaireId" value="tous" />
+        <button class="btn btn-primary btn-ligne" name="type" value="attestation"><Icone nom="diplome" />Générer les attestations</button>
+      </form>
+    )}
+    {action.etape === 'acces' && (
+      <form method="post" action="/api/gestion/acces">
+        <input type="hidden" name="sessionId" value={session.id} />
+        <button class="btn btn-primary btn-ligne"><Icone nom="groupe" />Créer les accès communauté</button>
+      </form>
+    )}
+    {demiJournee && (
+      <a class={`btn btn-ligne ${action.etape === 'emargement' ? 'btn-primary' : 'btn-accent'}`} href={`/gestion/sessions/${session.id}/emargement`}>
+        <Icone nom="qr" />Ouvrir l'émargement · {libelleDemiJournee(demiJournee).split(', ')[1]}
+      </a>
+    )}
+  </NextUp>
+
+  <h2>Étapes</h2>
+  <div class="card">
+    <Stepper titre="Étapes de la session" etapes={av.etapes.map((e) => ({ libelle: e.libelle, etat: versStepper[e.etat], detail: e.total ? `${e.fait} / ${e.total}` : '—' }))} />
+  </div>
+
   <h2>Stagiaires <span class="muted chiffres">{session.stagiaires.length}</span></h2>
-  {session.stagiaires.map((st) => {
-    const presences = demiJournees.filter((dj) => emargee(st.id, dj)).length;
-    const convocation = dernier(st.id, 'convocation');
-    const attestation = dernier(st.id, 'attestation');
-    return (
-      <article class="card stagiaire">
-        <header>
-          <span class="avatar">{initiales(st.nom)}</span>
-          <div>
-            <h3>{st.nom}</h3>
-            <p class="muted">{st.entreprise}</p>
-          </div>
-        </header>
-
-        <Stepper titre={`Parcours de ${st.nom}`} etapes={parcours(st.id, st.nom, presences)} />
-
-        <form method="post" action="/api/gestion/documents" class="documents">
-          <input type="hidden" name="sessionId" value={session.id} />
-          <input type="hidden" name="stagiaireId" value={st.id} />
-          <div class="document">
-            <button class="btn" name="type" value="convocation" aria-label={`Générer la convocation de ${st.nom}`}>
-              <Icone nom="fichier" /><span><small>Générer</small>Convocation</span>
-            </button>
-            {convocation
-              ? <a class="etat fait" href={urlPdf(st.id, 'convocation')} target="_blank"><Icone nom="check" />{dateCourte(convocation.date)} · PDF</a>
-              : <span class="etat">Pas encore générée</span>}
-          </div>
-          <div class="document">
-            <button class="btn btn-primary" name="type" value="attestation" aria-label={`Générer l'attestation de fin de formation de ${st.nom}`}>
-              <Icone nom="diplome" /><span><small>Générer</small>Attestation</span>
-            </button>
-            {attestation
-              ? <a class="etat fait" href={urlPdf(st.id, 'attestation')} target="_blank"><Icone nom="check" />{dateCourte(attestation.date)} · PDF</a>
-              : <span class="etat">Pas encore générée</span>}
-          </div>
-        </form>
-      </article>
-    );
-  })}
+  <table class="card stagiaires">
+    <thead>
+      <tr>
+        <th scope="col">Stagiaire</th>
+        <th scope="col">Convoqué</th>
+        <th scope="col">Présences</th>
+        <th scope="col">Attestation</th>
+        <th scope="col">Communauté</th>
+      </tr>
+    </thead>
+    <tbody>
+      {session.stagiaires.map((st) => {
+        const p = presences(st.id);
+        const celluleDocument = (type: 'convocation' | 'attestation', libelle: string) => {
+          const fait = doc(st.id, type);
+          return (
+            <td data-label={libelle}>
+              {fait ? (
+                <span class="fait">
+                  <a href={urlPdf(st.id, type)} target="_blank" title="Ouvrir le PDF"><Icone nom="check" />{dateCourte(fait.date)}</a>
+                  <form method="post" action="/api/gestion/documents">
+                    <input type="hidden" name="sessionId" value={session.id} />
+                    <input type="hidden" name="stagiaireId" value={st.id} />
+                    <button class="regenerer" name="type" value={type} title="Générer à nouveau" aria-label={`Générer à nouveau ${libelleType[type]} de ${st.nom}`}>↻</button>
+                  </form>
+                </span>
+              ) : (
+                <form method="post" action="/api/gestion/documents">
+                  <input type="hidden" name="sessionId" value={session.id} />
+                  <input type="hidden" name="stagiaireId" value={st.id} />
+                  <button class="generer" name="type" value={type} aria-label={`Générer ${libelleType[type]} de ${st.nom}`}>Générer</button>
+                </form>
+              )}
+            </td>
+          );
+        };
+        return (
+          <tr>
+            <th scope="row">
+              <span class="ident">
+                <span class="avatar">{initiales(st.nom)}</span>
+                <span class="nom"><strong>{st.nom}</strong><span class="muted">{st.entreprise}</span></span>
+              </span>
+            </th>
+            {celluleDocument('convocation', 'Convoqué')}
+            <td data-label="Présences" class={`chiffres ${attendues && p === attendues ? 'ok' : ''}`}>{attendues ? `${p} / ${attendues}` : '—'}</td>
+            {celluleDocument('attestation', 'Attestation')}
+            <td data-label="Communauté">
+              {aCompte(st.nom) ? <span class="fait"><Icone nom="check" />Actif</span> : <span class="muted">—</span>}
+            </td>
+          </tr>
+        );
+      })}
+    </tbody>
+  </table>
+  <p class="muted note">Présences comptées sur les demi-journées déjà commencées ({attendues} sur {session.dates.length * 2}).</p>
 </Layout>
 
 <style>
   h2 .muted { font-weight: 600; margin-left: 0.25rem; }
-  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .note { text-align: center; font-size: 0.9rem; }
+  .note { font-size: 0.8rem; }
 
   .succes .corps { flex: 1; }
-  .succes .btn { margin: 0.75rem 0 0; min-height: 3rem; }
-  .compte { display: flex; align-items: center; gap: 0.5rem; margin: 0.5rem 0 0; padding: 0.5rem 0.75rem; border-radius: var(--radius-sm); background: var(--vert-pale); color: var(--vert); font-weight: 650; font-size: 0.9rem; }
+  .pdfs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.625rem; }
+  .pdf { width: auto; margin: 0; min-height: 2.5rem; padding: 0.375rem 1rem; font-size: 0.875rem; }
+  .compte, .compte-cree { display: flex; align-items: center; gap: 0.5rem; color: var(--vert); font-weight: 650; }
+  .compte { margin: 0.625rem 0 0; font-size: 0.9rem; }
+  .compte-cree { background: var(--vert-pale); border-color: transparent; }
 
-  .infos { display: grid; gap: 0.75rem; }
-  .infos div { display: flex; align-items: center; gap: 0.75rem; }
-  .infos dt { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 10px; background: var(--creme); color: var(--cuivre-fonce); flex: none; }
-  .infos dd { margin: 0; }
+  .resume { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.25rem; padding: 1.25rem; }
+  .resume .infos { flex: 1 1 12rem; }
+  .infos { display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; min-width: 0; }
+  .infos p { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 0.9rem; }
+  .infos :global(.icone) { width: 1rem; height: 1rem; color: var(--cuivre-fonce); }
+  .infos :global(.tag) { margin-bottom: 0.25rem; }
 
-  .btn-accent span { display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
+  form .btn, :global(.nextup) > .btn { margin: 0.875rem 0 0; }
 
-  .stagiaire header { display: flex; align-items: center; gap: 0.75rem; }
-  .stagiaire header p { margin: 0; font-size: 0.875rem; }
+  /* Tableau des stagiaires */
+  .stagiaires { width: 100%; border-collapse: collapse; padding: 0.25rem 1rem; }
+  .stagiaires thead th { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--gris); text-align: center; padding: 0.75rem 0.25rem 0.5rem; }
+  .stagiaires thead th:first-child { text-align: left; }
+  .stagiaires td, .stagiaires tbody th { padding: 0.75rem 0.25rem; border-top: 1px solid var(--ligne); text-align: center; vertical-align: middle; font-size: 0.9rem; }
+  .stagiaires tbody th { text-align: left; font-weight: 400; }
+  .ident { display: flex; align-items: center; gap: 0.625rem; }
+  .nom { display: flex; flex-direction: column; line-height: 1.3; min-width: 0; }
+  .nom .muted { font-size: 0.8rem; }
+  td.ok { color: var(--vert); font-weight: 700; }
+  .fait { display: inline-flex; align-items: center; gap: 0.375rem; color: var(--vert); font-weight: 650; }
+  .fait a { display: inline-flex; align-items: center; gap: 0.25rem; color: inherit; text-decoration: none; }
+  .fait :global(.icone) { width: 1rem; height: 1rem; stroke-width: 3; }
+  .generer { padding: 0.5rem 0.875rem; min-height: 2.5rem; border-radius: 999px; border: 1px solid var(--nuit); background: var(--nuit); color: var(--blanc); font: inherit; font-size: 0.8rem; font-weight: 650; cursor: pointer; }
+  .generer:hover { background: var(--nuit-700); }
+  .regenerer { width: 2rem; height: 2rem; border-radius: 50%; border: 1px solid var(--bordure); background: var(--blanc); color: var(--gris); cursor: pointer; font-size: 0.95rem; }
+  .regenerer:hover { color: var(--nuit); border-color: #c9cacf; }
 
-  .documents { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem; padding-top: 0.875rem; border-top: 1px solid var(--ligne); }
-  .document { display: flex; flex-direction: column; gap: 0.375rem; min-width: 0; }
-  .document .btn { margin: 0; flex-direction: row; gap: 0.5rem; padding: 0.625rem 0.75rem; font-size: 0.95rem; }
-  .document .btn span { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
-  .document .btn small { font-size: 0.7rem; font-weight: 500; }
-  .etat { display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; font-size: 0.78rem; color: var(--gris-clair); }
-  .etat.fait { color: var(--vert); font-weight: 650; text-decoration: none; }
-  .etat :global(.icone) { width: 0.95rem; height: 0.95rem; }
+  /* Téléphone : chaque stagiaire devient un bloc, colonnes étiquetées */
+  @media (max-width: 639px) {
+    .stagiaires thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .stagiaires, .stagiaires tbody { display: block; }
+    .stagiaires tr { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem 0.75rem; padding: 0.875rem 0; border-top: 1px solid var(--ligne); }
+    .stagiaires tr:first-child { border-top: 0; }
+    .stagiaires tbody th { grid-column: 1 / -1; border: 0; padding: 0; }
+    .stagiaires td { display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; border: 0; padding: 0; text-align: left; }
+    .stagiaires td::before { content: attr(data-label); font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--gris); }
+  }
 </style>

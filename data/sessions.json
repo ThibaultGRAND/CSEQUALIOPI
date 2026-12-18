@@ -29,5 +29,29 @@
     ],
     "documents": [],
     "emargements": []
+  },
+  {
+    "id": "s3", "programmeId": "secretaire", "dates": ["2026-11-19"], "lieu": "Lyon", "formateurId": "u1",
+    "stagiaires": [
+      { "id": "st7", "nom": "Camille Robert", "email": "camille.robert@exemple.fr", "entreprise": "Boulangeries Morin" },
+      { "id": "st8", "nom": "Yanis Haddad", "email": "yanis.haddad@exemple.fr", "entreprise": "Cartonnerie du Grésivaudan" },
+      { "id": "st9", "nom": "Élodie Fontaine", "email": "elodie.fontaine@exemple.fr", "entreprise": "Clinique des Tilleuls" }
+    ],
+    "documents": [
+      { "type": "convocation", "stagiaireId": "st7", "date": "2026-11-05" },
+      { "type": "convocation", "stagiaireId": "st8", "date": "2026-11-05" },
+      { "type": "convocation", "stagiaireId": "st9", "date": "2026-11-05" },
+      { "type": "attestation", "stagiaireId": "st7", "date": "2026-11-19" },
+      { "type": "attestation", "stagiaireId": "st8", "date": "2026-11-19" },
+      { "type": "attestation", "stagiaireId": "st9", "date": "2026-11-19" }
+    ],
+    "emargements": [
+      { "stagiaireId": "st7", "demiJournee": "2026-11-19-matin", "horodatage": "2026-11-19T08:54:00" },
+      { "stagiaireId": "st8", "demiJournee": "2026-11-19-matin", "horodatage": "2026-11-19T08:58:00" },
+      { "stagiaireId": "st9", "demiJournee": "2026-11-19-matin", "horodatage": "2026-11-19T09:03:00" },
+      { "stagiaireId": "st7", "demiJournee": "2026-11-19-apres-midi", "horodatage": "2026-11-19T13:56:00" },
+      { "stagiaireId": "st8", "demiJournee": "2026-11-19-apres-midi", "horodatage": "2026-11-19T13:59:00" },
+      { "stagiaireId": "st9", "demiJournee": "2026-11-19-apres-midi", "horodatage": "2026-11-19T14:02:00" }
+    ]
   }
 ]

@@ -1,0 +1,133 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import { read } from '../../../lib/db';
+import Icone from '../../../components/Icone.astro';
+import PageHeader from '../../../components/PageHeader.astro';
+import type { Programme } from '../_gestion';
+
+if (Astro.locals.user?.role !== 'formateur') return Astro.redirect('/');
+
+const programmes = read<Programme[]>('programmes');
+const erreur = Astro.url.searchParams.get('erreur');
+const premier = programmes[0];
+---
+<Layout title="Nouvelle session">
+  <a href="/gestion" class="retour"><Icone nom="retour" />Sessions</a>
+  <PageHeader titre="Nouvelle session" sousTitre="Formation, dates, lieu et stagiaires. Les documents se génèrent ensuite depuis la fiche." />
+
+  {erreur && <p class="card erreur" role="alert"><Icone nom="alerte" />{erreur}</p>}
+
+  <form method="post" action="/api/gestion/sessions" id="formulaire">
+    <section class="card">
+      <h2>Formation et lieu</h2>
+      <label for="programme">Formation</label>
+      <select id="programme" name="programmeId" required>
+        {programmes.map((p) => (
+          <option value={p.id} data-jours={p.jours}>{p.titre} · {p.jours} j, {p.heures} h</option>
+        ))}
+      </select>
+
+      <label for="lieu">Lieu</label>
+      <input id="lieu" name="lieu" required placeholder="Ex. Lyon" autocomplete="address-level2" />
+    </section>
+
+    <section class="card">
+      <h2>Dates</h2>
+      <p class="muted aide" id="aide-dates">Une date par jour de formation : {premier.jours} pour cette formation.</p>
+      <div id="dates" class="dates">
+        {Array.from({ length: premier.jours }, (_, i) => (
+          <div><label for={`date-${i}`}>Jour {i + 1}</label><input type="date" id={`date-${i}`} name="dates" required /></div>
+        ))}
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Stagiaires</h2>
+      <div id="stagiaires">
+        <fieldset class="stagiaire">
+          <legend>Stagiaire 1</legend>
+          <label>Nom<input name="nom" required autocomplete="off" /></label>
+          <label>E-mail<input name="email" type="email" autocomplete="off" /></label>
+          <label>Entreprise<input name="entreprise" autocomplete="off" /></label>
+        </fieldset>
+      </div>
+      <button type="button" class="btn btn-ligne" id="ajouter"><Icone nom="plus" />Ajouter un stagiaire</button>
+    </section>
+
+    <button class="btn btn-primary btn-ligne"><Icone nom="check" />Créer la session</button>
+  </form>
+</Layout>
+
+<script>
+  const choix = document.getElementById('programme') as HTMLSelectElement | null;
+  const blocDates = document.getElementById('dates');
+  const aide = document.getElementById('aide-dates');
+  const deux = (n: number) => String(n).padStart(2, '0');
+  const iso = (d: Date) => `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`;
+
+  // Autant de champs date que de jours de formation ; les jours suivants sont proposés
+  // sur les jours ouvrés qui suivent la première date (modifiables).
+  function majDates() {
+    if (!choix || !blocDates || !aide) return;
+    const jours = Number(choix.selectedOptions[0]?.dataset.jours ?? 1);
+    const actuelles = [...blocDates.querySelectorAll('input')].map((i) => i.value);
+    aide.textContent = `Une date par jour de formation : ${jours} pour cette formation.`;
+    blocDates.replaceChildren(
+      ...Array.from({ length: jours }, (_, i) => {
+        const div = document.createElement('div');
+        const label = document.createElement('label');
+        label.htmlFor = `date-${i}`;
+        label.textContent = `Jour ${i + 1}`;
+        const input = document.createElement('input');
+        Object.assign(input, { type: 'date', id: `date-${i}`, name: 'dates', required: true, value: actuelles[i] ?? '' });
+        div.append(label, input);
+        return div;
+      }),
+    );
+    // Copie les attributs de portée d'Astro pour garder le style
+    const portee = [...blocDates.attributes].find((a) => a.name.startsWith('data-astro-cid'))?.name;
+    if (portee) blocDates.querySelectorAll('*').forEach((e) => e.setAttribute(portee, ''));
+  }
+
+  function suggerer(premiere: string) {
+    if (!blocDates || !premiere) return;
+    const champs = [...blocDates.querySelectorAll('input')];
+    const d = new Date(`${premiere}T12:00:00`);
+    champs.slice(1).forEach((champ) => {
+      do d.setDate(d.getDate() + 1); while (d.getDay() === 0 || d.getDay() === 6);
+      if (!champ.value) champ.value = iso(d);
+    });
+  }
+
+  choix?.addEventListener('change', majDates);
+  blocDates?.addEventListener('change', (e) => {
+    const cible = e.target as HTMLInputElement;
+    if (cible.id === 'date-0') suggerer(cible.value);
+  });
+
+  // Ajout d'un stagiaire : on duplique le premier bloc, vidé
+  const liste = document.getElementById('stagiaires');
+  document.getElementById('ajouter')?.addEventListener('click', () => {
+    const modele = liste?.querySelector('fieldset');
+    if (!liste || !modele) return;
+    const copie = modele.cloneNode(true) as HTMLFieldSetElement;
+    copie.querySelectorAll('input').forEach((i) => { i.value = ''; i.required = false; });
+    copie.querySelector('legend')!.textContent = `Stagiaire ${liste.children.length + 1}`;
+    liste.append(copie);
+    copie.querySelector('input')?.focus();
+  });
+</script>
+
+<style>
+  form .card { padding: 1.25rem; }
+  form h2 { margin: 0 0 0.25rem; font-size: 1.05rem; }
+  .aide { font-size: 0.875rem; margin: 0; }
+  .dates { display: grid; gap: 0 0.75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+  .stagiaire { border: 0; margin: 0; padding: 0.75rem 0 0; border-top: 1px solid var(--ligne); display: grid; gap: 0 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+  .stagiaire:first-child { border-top: 0; padding-top: 0; }
+  .stagiaire + .stagiaire { margin-top: 1rem; }
+  legend { float: left; width: 100%; grid-column: 1 / -1; font-weight: 700; color: var(--cuivre-fonce); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; padding: 0.5rem 0 0; }
+  .stagiaire label { margin: 0.75rem 0 0; }
+  .stagiaire label input { margin-top: 0.375rem; font-weight: 400; }
+  .erreur { display: flex; align-items: center; gap: 0.5rem; border-left: 4px solid var(--rouge); color: var(--rouge); font-weight: 650; }
+</style>

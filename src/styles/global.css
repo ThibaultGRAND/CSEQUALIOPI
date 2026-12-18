@@ -243,7 +243,7 @@ a.card:active { transform: scale(0.99); }
 .jauge figcaption { font-size: 0.85rem; font-weight: 600; color: var(--gris); text-align: center; }
 
 /* ---------- Stepper : étapes reliées par un trait ---------- */
-.stepper { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 1rem 0; padding: 0; list-style: none; }
+.stepper { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 1rem 0; padding: 0; list-style: none; }
 .etape { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.375rem; text-align: center; padding: 0 0.125rem; }
 /* Trait vers l'étape précédente */
 .etape + .etape::before {
@@ -260,9 +260,18 @@ a.card:active { transform: scale(0.99); }
 .etape-rond .icone { width: 1rem; height: 1rem; stroke-width: 3; }
 .etape-fait .etape-rond { background: var(--vert); border-color: var(--vert); color: var(--blanc); }
 .etape-en-cours .etape-rond { border-color: var(--cuivre); color: var(--cuivre-fonce); box-shadow: 0 0 0 4px var(--cuivre-pale); }
-.etape-libelle { font-size: 0.75rem; font-weight: 650; line-height: 1.25; color: var(--gris); }
+.etape-libelle { font-size: 0.75rem; font-weight: 650; line-height: 1.25; color: var(--gris); overflow-wrap: break-word; hyphens: auto; max-width: 100%; }
+@media (max-width: 479px) { .etape-libelle { font-size: 0.68rem; } .etape-detail { font-size: 0.65rem; } }
 .etape-fait .etape-libelle, .etape-en-cours .etape-libelle { color: var(--nuit); }
 .etape-detail { font-size: 0.7rem; color: var(--gris-clair); }
+
+/* Mini-stepper : pastilles reliées, sans libellé visible */
+.stepper-compact { margin: 0.5rem 0; }
+.stepper-compact .etape-rond { width: 1.125rem; height: 1.125rem; border-width: 2px; font-size: 0; }
+.stepper-compact .etape-rond .icone { width: 0.7rem; height: 0.7rem; }
+.stepper-compact .etape-en-cours .etape-rond { box-shadow: 0 0 0 3px var(--cuivre-pale); }
+.stepper-compact .etape + .etape::before { top: 0.5rem; transform: translateX(-0.5625rem); width: calc(100% - 1.125rem); }
+.stepper-compact .etape-libelle { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* ---------- NextUp : carte « Prochaine échéance » ---------- */
 .nextup { padding: 1.25rem; }

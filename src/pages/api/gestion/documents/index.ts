@@ -1,10 +1,11 @@
 import type { APIRoute } from 'astro';
 import { read, write } from '../../../../lib/db';
-import type { User } from '../../../../lib/session';
 import { aujourdhui, type Session } from '../../../gestion/_gestion';
+import { creerComptes } from '../_comptes';
 
-// Enregistre la génération d'une convocation ou d'une attestation (preuve Qualiopi),
-// puis renvoie sur la fiche session qui propose d'ouvrir le PDF.
+// Enregistre la génération de convocations ou d'attestations (preuves Qualiopi), pour un
+// stagiaire (stagiaireId) ou pour tous ceux qui n'en ont pas encore (stagiaireId = « tous »),
+// puis renvoie sur la fiche session qui propose d'ouvrir les PDF.
 // Une attestation crée aussi le compte communauté du stagiaire (pont entre les deux volets).
 export const POST: APIRoute = async ({ request, locals, redirect }) => {
   if (locals.user?.role !== 'formateur') return new Response('Réservé au formateur', { status: 403 });
@@ -17,24 +18,19 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
 
   const sessions = read<Session[]>('sessions');
   const session = sessions.find((s) => s.id === sessionId);
-  const stagiaire = session?.stagiaires.find((st) => st.id === stagiaireId);
-  if (!session || !stagiaire) return new Response('Session ou stagiaire introuvable', { status: 404 });
+  if (!session) return new Response('Session introuvable', { status: 404 });
 
-  session.documents.push({ type, stagiaireId, date: aujourdhui() });
+  const cibles =
+    stagiaireId === 'tous'
+      ? session.stagiaires.filter((st) => !session.documents.some((d) => d.type === type && d.stagiaireId === st.id))
+      : session.stagiaires.filter((st) => st.id === stagiaireId);
+  if (cibles.length === 0) return redirect(`/gestion/sessions/${sessionId}`);
+
+  for (const st of cibles) session.documents.push({ type, stagiaireId: st.id, date: aujourdhui() });
   write('sessions', sessions);
 
-  let compte = '';
-  if (type === 'attestation') {
-    const users = read<User[]>('users');
-    if (users.some((u) => u.nom === stagiaire.nom)) {
-      compte = '&compte=existant';
-    } else {
-      const numero = Math.max(0, ...users.map((u) => Number(u.id.slice(1)) || 0)) + 1;
-      users.push({ id: `u${numero}`, nom: stagiaire.nom, role: 'elu', entreprise: stagiaire.entreprise, charteAcceptee: false });
-      write('users', users);
-      compte = '&compte=cree';
-    }
-  }
-
-  return redirect(`/gestion/sessions/${sessionId}?genere=${type}&stagiaire=${stagiaireId}${compte}`);
+  const crees = type === 'attestation' ? creerComptes(cibles) : [];
+  const parametres = new URLSearchParams({ genere: type, stagiaires: cibles.map((st) => st.id).join(',') });
+  if (type === 'attestation') parametres.set('comptes', crees.join(','));
+  return redirect(`/gestion/sessions/${sessionId}?${parametres}`);
 };

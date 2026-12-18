@@ -3,5 +3,8 @@
   { "id": "u2", "nom": "Karim Benali", "role": "elu", "entreprise": "Logistique Durand", "charteAcceptee": false },
   { "id": "u3", "nom": "Sophie Lambert", "role": "elu", "entreprise": "Clinique des Tilleuls", "charteAcceptee": true },
   { "id": "u4", "nom": "Marc Petit", "role": "elu", "entreprise": "Imprimerie du Rhône", "charteAcceptee": true },
-  { "id": "u5", "nom": "Nadia Roussel", "role": "elu", "entreprise": "Logistique Durand", "charteAcceptee": true }
+  { "id": "u5", "nom": "Nadia Roussel", "role": "elu", "entreprise": "Logistique Durand", "charteAcceptee": true },
+  { "id": "u6", "nom": "Camille Robert", "role": "elu", "entreprise": "Boulangeries Morin", "charteAcceptee": false },
+  { "id": "u7", "nom": "Yanis Haddad", "role": "elu", "entreprise": "Cartonnerie du Grésivaudan", "charteAcceptee": false },
+  { "id": "u8", "nom": "Élodie Fontaine", "role": "elu", "entreprise": "Clinique des Tilleuls", "charteAcceptee": false }
 ]

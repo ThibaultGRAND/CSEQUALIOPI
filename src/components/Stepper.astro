@@ -10,6 +10,7 @@ export interface Etape {
 interface Props {
   etapes?: Etape[];
   titre?: string; // nom accessible de la liste
+  compact?: boolean; // mini-stepper : pastilles seules, libellés lus par les lecteurs d'écran
 }
 const {
   etapes = [
@@ -19,19 +20,20 @@ const {
     { libelle: 'Accès communauté', etat: 'a-faire' },
   ],
   titre = 'Parcours de la session',
+  compact = false,
 } = Astro.props;
 const etats: Record<EtatEtape, string> = { fait: 'fait', 'en-cours': 'en cours', 'a-faire': 'à faire' };
 ---
-<ol class="stepper" aria-label={titre}>
+<ol class={`stepper${compact ? ' stepper-compact' : ''}`} aria-label={titre}>
   {etapes.map((e, i) => (
-    <li class={`etape etape-${e.etat}`} aria-current={e.etat === 'en-cours' ? 'step' : undefined}>
+    <li class={`etape etape-${e.etat}`} aria-current={e.etat === 'en-cours' ? 'step' : undefined} title={compact ? `${e.libelle}${e.detail ? ` · ${e.detail}` : ''}` : undefined}>
       <span class="etape-rond" aria-hidden="true">
         {e.etat === 'fait'
           ? <svg class="icone" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
           : i + 1}
       </span>
       <span class="etape-libelle">{e.libelle}<span class="sr-only"> : {etats[e.etat]}</span></span>
-      {e.detail && <span class="etape-detail">{e.detail}</span>}
+      {e.detail && !compact && <span class="etape-detail">{e.detail}</span>}
     </li>
   ))}
 </ol>

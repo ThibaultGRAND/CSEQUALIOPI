@@ -107,7 +107,20 @@ const icones = ['communaute', 'valider', 'chrono', 'modeles', 'veille', 'gestion
       ]}
     />
   </div>
-  <pre><code>{`<Stepper etapes={[{ libelle: 'Convocation', etat: 'fait' }, …]} />   <!-- fait | en-cours | a-faire -->`}</code></pre>
+  <div class="demo">
+    <p class="muted">Variante <code>compact</code> (cartes de session) : pastilles seules, le détail apparaît au survol.</p>
+    <Stepper
+      compact
+      etapes={[
+        { libelle: 'Préparation', etat: 'fait' },
+        { libelle: 'Convocations', etat: 'fait' },
+        { libelle: 'Émargement', etat: 'en-cours', detail: '6 / 8' },
+        { libelle: 'Attestations', etat: 'a-faire' },
+        { libelle: 'Accès communauté', etat: 'a-faire' },
+      ]}
+    />
+  </div>
+  <pre><code>{`<Stepper etapes={[{ libelle: 'Convocation', etat: 'fait' }, …]} />   <!-- fait | en-cours | a-faire ; compact pour le mini-stepper -->`}</code></pre>
 
   <h2>NextUp</h2>
   <div class="grille">

@@ -1,138 +1,135 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import { read } from '../../lib/db';
+import type { User } from '../../lib/session';
+import { avancement, type Avancement, type EtatEtape, type StatutSession } from '../../lib/avancement';
+import Card, { type Statut } from '../../components/Card.astro';
 import Icone from '../../components/Icone.astro';
 import Jauge from '../../components/Jauge.astro';
-import Kpi from '../../components/Kpi.astro';
-import NextUp from '../../components/NextUp.astro';
 import PageHeader from '../../components/PageHeader.astro';
-import { aujourdhui, dateFr, demiJourneeEnCours, libelleDemiJournee, periodeFr, type Programme, type Session } from './_gestion';
+import Stepper, { type EtatEtape as EtatStepper } from '../../components/Stepper.astro';
+import { demiJourneeEnCours, periodeFr, type Programme, type Session } from './_gestion';
 import { criteresQualiopi } from './_qualiopi';
 
 if (Astro.locals.user?.role !== 'formateur') return Astro.redirect('/');
 
-const sessions = read<Session[]>('sessions').sort((a, b) => a.dates[0].localeCompare(b.dates[0]));
 const programmes = read<Programme[]>('programmes');
-const jour = aujourdhui();
+const users = read<User[]>('users');
 const titre = (s: Session) => programmes.find((p) => p.id === s.programmeId)?.titre ?? s.programmeId;
 
-// Session du jour, mise en avant pour ouvrir l'émargement en un geste
-const duJour = sessions.find((s) => s.dates.includes(jour));
-const demiJournee = duJour && demiJourneeEnCours(duJour);
-const presents = duJour && demiJournee ? duJour.emargements.filter((e) => e.demiJournee === demiJournee).length : 0;
+const toutes = read<Session[]>('sessions')
+  .map((session) => ({ session, av: avancement(session, { users, programmes }) }))
+  .sort((a, b) => a.session.dates[0].localeCompare(b.session.dates[0]));
 
-// Prochaine session à venir
-const prochaine = sessions.find((s) => s.dates[0] > jour);
-const joursAvant = prochaine
-  ? Math.round((new Date(`${prochaine.dates[0]}T12:00:00`).getTime() - new Date(`${jour}T12:00:00`).getTime()) / 86_400_000)
-  : 0;
-const sansConvocation = prochaine
-  ? prochaine.stagiaires.filter((st) => !prochaine.documents.some((d) => d.type === 'convocation' && d.stagiaireId === st.id)).length
-  : 0;
+const onglets: { cle: string; libelle: string; statut: StatutSession }[] = [
+  { cle: 'en-cours', libelle: 'En cours', statut: 'en cours' },
+  { cle: 'a-venir', libelle: 'À venir', statut: 'à venir' },
+  { cle: 'terminees', libelle: 'Terminées', statut: 'terminée' },
+];
+const compte = (statut: StatutSession) => toutes.filter((t) => t.av.statut === statut).length;
+// Onglet par défaut : les sessions en cours s'il y en a, sinon celles à venir
+const demande = onglets.find((o) => o.cle === Astro.url.searchParams.get('onglet'));
+const onglet = demande ?? onglets.find((o) => compte(o.statut) > 0) ?? onglets[1];
+// Les terminées de la plus récente à la plus ancienne, les autres dans l'ordre chronologique
+const affichees = toutes.filter((t) => t.av.statut === onglet.statut);
+if (onglet.statut === 'terminée') affichees.reverse();
+
+const versStepper: Record<EtatEtape, EtatStepper> = { faite: 'fait', 'en cours': 'en-cours', 'à faire': 'a-faire' };
+const accent = (av: Avancement): Statut =>
+  av.prochaineAction.etape === null ? 'ok' : av.statut === 'terminée' ? 'urgent' : av.statut === 'en cours' ? 'attention' : 'neutre';
 
 const criteres = criteresQualiopi();
 const couverts = criteres.filter((c) => c.preuves.length > 0).length;
-const documents = sessions.reduce((n, s) => n + s.documents.length, 0);
-
-const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
-const jourMois = (iso: string) => ({ jour: Number(iso.slice(8, 10)), mois: MOIS[Number(iso.slice(5, 7)) - 1] });
 ---
 <Layout title="Gestion">
-  <PageHeader surtitre="Espace formateur" titre="Gestion" sousTitre="Sessions, émargements et preuves Qualiopi" />
+  <PageHeader
+    surtitre="Espace formateur"
+    titre="Sessions"
+    sousTitre={`${toutes.length} session${toutes.length > 1 ? 's' : ''} de formation`}
+    action={{ libelle: 'Nouvelle session', href: '/gestion/sessions/nouvelle' }}
+  />
 
-  <div class="kpis">
-    {duJour && demiJournee && (
-      <Kpi valeur={`${presents} / ${duJour.stagiaires.length}`} libelle="Présents" detail={libelleDemiJournee(demiJournee).split(', ')[1]} statut={presents === duJour.stagiaires.length ? 'ok' : 'attention'} />
-    )}
-    <Kpi valeur={sessions.filter((s) => s.dates.at(-1)! >= jour).length} libelle="Sessions à venir" detail="en cours comprises" />
-    <Kpi valeur={`${couverts} / ${criteres.length}`} libelle="Critères Qualiopi" statut={couverts === criteres.length ? 'ok' : 'attention'} />
-    <Kpi valeur={documents} libelle="Documents générés" detail="convocations et attestations" />
-  </div>
+  <nav class="onglets" aria-label="Filtrer les sessions">
+    {onglets.map((o) => (
+      <a href={`/gestion?onglet=${o.cle}`} class={o === onglet ? 'actif' : ''} aria-current={o === onglet ? 'page' : undefined}>
+        {o.libelle}<span class="nombre chiffres">{compte(o.statut)}</span>
+      </a>
+    ))}
+  </nav>
+
+  {affichees.length === 0 && <p class="card vide muted">Aucune session {onglet.libelle.toLowerCase()}.</p>}
 
   <div class="grille">
-    {duJour && (
-      <section class="card du-jour">
-        <span class="tag en-cours"><span class="point" aria-hidden="true"></span>En cours aujourd'hui</span>
-        <h2>{titre(duJour)}</h2>
-        <p class="infos">
-          <span><Icone nom="lieu" />{duJour.lieu}</span>
-          <span><Icone nom="groupe" />{duJour.stagiaires.length} stagiaires</span>
-        </p>
-        {demiJournee && (
-          <a class="btn btn-accent btn-ligne" href={`/gestion/sessions/${duJour.id}/emargement`}><Icone nom="qr" />Ouvrir l'émargement</a>
-        )}
-        <a class="btn btn-ligne secondaire" href={`/gestion/sessions/${duJour.id}`}>Voir la session</a>
-      </section>
-    )}
-
-    {prochaine && (
-      <NextUp
-        surtitre="Prochaine session"
-        titre={titre(prochaine)}
-        date={`${dateFr(prochaine.dates[0])} · ${prochaine.lieu}`}
-        detail={sansConvocation > 0
-          ? `${sansConvocation} convocation${sansConvocation > 1 ? 's' : ''} à générer`
-          : 'Toutes les convocations sont générées'}
-        tag={{ libelle: `Dans ${joursAvant} jour${joursAvant > 1 ? 's' : ''}`, variante: joursAvant <= 7 ? 'urgent' : joursAvant <= 30 ? 'attention' : 'neutre' }}
-        action={{ libelle: 'Préparer la session', href: `/gestion/sessions/${prochaine.id}` }}
-      />
-    )}
-
-    <a class="card qualiopi" href="/gestion/qualiopi">
-      <Jauge valeur={(couverts / criteres.length) * 100} taille={88} />
-      <span class="texte">
-        <span class="surtitre">Qualité</span>
-        <strong>Dossier d'audit Qualiopi</strong>
-        <span class="muted chiffres">{couverts} critères sur {criteres.length} prouvés</span>
-      </span>
-      <Icone nom="chevron" class="chevron" />
-    </a>
-  </div>
-
-  <h2>Toutes les sessions</h2>
-  <div class="grille">
-    {sessions.map((s) => {
-      const debut = jourMois(s.dates[0]);
+    {affichees.map(({ session, av }) => {
+      const demiJournee = demiJourneeEnCours(session);
       return (
-        <a class="card session" href={`/gestion/sessions/${s.id}`}>
-          <span class="date chiffres" aria-hidden="true"><strong>{debut.jour}</strong>{debut.mois}</span>
-          <span class="texte">
-            <strong>{titre(s)}</strong>
-            <span class="muted">{periodeFr(s.dates)}</span>
-            <span class="muted">{s.lieu} · {s.stagiaires.length} stagiaire{s.stagiaires.length > 1 ? 's' : ''}</span>
-          </span>
-          {s.dates.includes(jour) ? <span class="tag tag-validee">Aujourd'hui</span> : <Icone nom="chevron" class="chevron" />}
-        </a>
+        <Card statut={accent(av)} class="session">
+          <div class="haut">
+            <div class="texte">
+              <h3><a class="lien-carte" href={`/gestion/sessions/${session.id}`}>{titre(session)}</a></h3>
+              <p class="muted">{periodeFr(session.dates)}</p>
+              <p class="muted details">
+                <span><Icone nom="lieu" />{session.lieu}</span>
+                <span><Icone nom="groupe" />{session.stagiaires.length} stagiaire{session.stagiaires.length > 1 ? 's' : ''}</span>
+              </p>
+            </div>
+            <Jauge valeur={av.pourcentage} taille={64} />
+          </div>
+          <Stepper compact titre={`Avancement de ${titre(session)}`} etapes={av.etapes.map((e) => ({ libelle: e.libelle, etat: versStepper[e.etat], detail: e.total ? `${e.fait} / ${e.total}` : undefined }))} />
+          <p class={`action ${av.prochaineAction.etape === null ? 'complete' : ''}`}>
+            <Icone nom={av.prochaineAction.etape === null ? 'check' : 'chevron'} />
+            {av.prochaineAction.libelle}
+          </p>
+          {demiJournee && (
+            <a class="btn btn-accent btn-ligne emarger" href={`/gestion/sessions/${session.id}/emargement`}><Icone nom="qr" />Ouvrir l'émargement</a>
+          )}
+        </Card>
       );
     })}
   </div>
+
+  <h2>Qualité</h2>
+  <a class="card qualiopi" href="/gestion/qualiopi">
+    <Jauge valeur={(couverts / criteres.length) * 100} taille={64} />
+    <span class="texte">
+      <strong>Dossier d'audit Qualiopi</strong>
+      <span class="muted chiffres">{couverts} critères sur {criteres.length} prouvés · export PDF en un clic</span>
+    </span>
+    <Icone nom="chevron" class="chevron" />
+  </a>
 </Layout>
 
 <style>
-  .grille { margin: 0.75rem 0; }
+  /* Onglets en pilules */
+  .onglets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.25rem; padding: 0.25rem; margin: 0 0 1rem; border-radius: 999px; background: rgb(40 46 56 / 0.06); }
+  @media (min-width: 640px) { .onglets { display: flex; width: fit-content; } }
+  .onglets a { display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem; padding: 0.625rem 0.375rem; border-radius: 999px; font-size: 0.9rem; font-weight: 650; color: var(--gris); text-decoration: none; white-space: nowrap; }
+  .onglets a.actif { background: var(--blanc); color: var(--nuit); box-shadow: var(--ombre); }
+  .nombre { min-width: 1.4rem; padding: 0 0.375rem; border-radius: 999px; background: rgb(40 46 56 / 0.08); font-size: 0.75rem; text-align: center; }
+  .onglets a.actif .nombre { background: var(--nuit); color: var(--blanc); }
+  .vide { text-align: center; }
 
-  /* Carte « session du jour » : la seule zone sombre de l'écran, pour guider l'œil */
-  .du-jour { background: var(--nuit); color: var(--blanc); border-color: var(--nuit); padding: 1.25rem; box-shadow: var(--ombre-forte); }
-  .du-jour h2 { margin: 0.75rem 0 0.5rem; font-size: 1.3rem; }
-  .en-cours { background: rgb(255 255 255 / 0.1); color: var(--blanc); }
-  .point { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: #6fcf97; animation: pulse 2s ease-in-out infinite; }
-  @keyframes pulse { 50% { opacity: 0.35; } }
-  .infos { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; color: rgb(255 255 255 / 0.75); font-size: 0.9rem; }
-  .infos span { display: inline-flex; align-items: center; gap: 0.375rem; }
-  .infos :global(.icone) { width: 1rem; height: 1rem; }
-  .du-jour .btn { margin: 0.75rem 0 0; }
-  .du-jour .secondaire { background: transparent; color: var(--blanc); border-color: rgb(255 255 255 / 0.25); }
-  .du-jour .secondaire:hover { border-color: rgb(255 255 255 / 0.5); }
+  .grille { margin: 0.5rem 0 1rem; }
+  /* Toute la carte est cliquable grâce au lien du titre, étiré sur la carte */
+  :global(.session) { position: relative; display: flex; flex-direction: column; }
+  .lien-carte { color: inherit; text-decoration: none; }
+  .lien-carte::after { content: ''; position: absolute; inset: 0; }
+  :global(.session:hover) { box-shadow: var(--ombre-forte); }
+  .haut { display: flex; gap: 1rem; align-items: flex-start; }
+  .texte { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; }
+  h3 { font-size: 1.05rem; }
+  .texte p { margin: 0.125rem 0 0; font-size: 0.875rem; }
+  .details { display: flex; flex-wrap: wrap; gap: 0.125rem 0.875rem; }
+  .details span { display: inline-flex; align-items: center; gap: 0.3rem; }
+  .details :global(.icone) { width: 0.95rem; height: 0.95rem; }
+  .haut :global(.jauge-pourcentage) { font-size: 0.95rem; }
+  .action { display: flex; align-items: center; gap: 0.375rem; margin: 0.25rem 0 0; padding-top: 0.75rem; border-top: 1px solid var(--ligne); font-size: 0.9rem; font-weight: 650; color: var(--cuivre-fonce); }
+  .action :global(.icone) { width: 1rem; height: 1rem; }
+  .action.complete { color: var(--vert); }
+  /* Le bouton reste cliquable au-dessus du lien étiré */
+  .emarger { position: relative; z-index: 1; margin: 0.75rem 0 0; min-height: 3rem; }
 
-  .qualiopi, .session { display: flex; align-items: center; gap: 1rem; }
-  .texte { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.35; }
-  .texte .muted { font-size: 0.875rem; }
+  .qualiopi { display: flex; align-items: center; gap: 1rem; }
+  .qualiopi :global(.jauge-pourcentage) { font-size: 0.95rem; }
   :global(.chevron) { color: var(--gris-clair); }
-
-  .date {
-    display: flex; flex-direction: column; align-items: center; justify-content: center; flex: none;
-    width: 3.25rem; height: 3.5rem; border-radius: 12px; background: var(--creme);
-    font-size: 0.7rem; font-weight: 700; text-transform: uppercase; color: var(--cuivre-fonce); line-height: 1.1;
-  }
-  .date strong { font-size: 1.35rem; color: var(--nuit); }
 </style>
