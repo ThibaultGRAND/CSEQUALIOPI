@@ -1,0 +1,66 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import { read } from '../../../lib/db';
+import type { User } from '../../../lib/session';
+import { dateFr, periodeFr, type Programme, type Session } from '../_gestion';
+
+if (Astro.locals.user?.role !== 'formateur') return Astro.redirect('/');
+
+const session = read<Session[]>('sessions').find((s) => s.id === Astro.params.id);
+if (!session) return Astro.redirect('/gestion');
+const programme = read<Programme[]>('programmes').find((p) => p.id === session.programmeId);
+const formateur = read<User[]>('users').find((u) => u.id === session.formateurId);
+
+// Retour après génération d'un document
+const genere = Astro.url.searchParams.get('genere');
+const stagiaireGenere = session.stagiaires.find((st) => st.id === Astro.url.searchParams.get('stagiaire'));
+const libelles = { convocation: 'Convocation', attestation: 'Attestation de fin de formation' } as const;
+
+const documentsDe = (stagiaireId: string) => session.documents.filter((d) => d.stagiaireId === stagiaireId);
+const urlPdf = (stagiaireId: string, type: string) => `/api/gestion/documents/${session.id}/${stagiaireId}/${type}`;
+---
+<Layout title={programme?.titre ?? 'Session'}>
+  <a href="/gestion" class="muted">← Sessions</a>
+  <h1>{programme?.titre}</h1>
+
+  <div class="card">
+    <p><strong>Dates :</strong> {periodeFr(session.dates)}</p>
+    {programme && <p><strong>Durée :</strong> {programme.heures} h ({programme.jours} j)</p>}
+    <p><strong>Lieu :</strong> {session.lieu}</p>
+    <p><strong>Formateur :</strong> {formateur?.nom ?? '—'}</p>
+  </div>
+
+  {(genere === 'convocation' || genere === 'attestation') && stagiaireGenere && (
+    <div class="card confirmation">
+      <p><strong>{libelles[genere]} générée pour {stagiaireGenere.nom}.</strong></p>
+      <a class="btn btn-accent" href={urlPdf(stagiaireGenere.id, genere)} target="_blank">Ouvrir le PDF</a>
+    </div>
+  )}
+
+  <h2>Stagiaires ({session.stagiaires.length})</h2>
+  {session.stagiaires.map((st) => (
+    <div class="card">
+      <strong>{st.nom}</strong>
+      <p class="muted">{st.entreprise} · {st.email}</p>
+      {documentsDe(st.id).length > 0 && (
+        <ul class="documents">
+          {documentsDe(st.id).map((d) => (
+            <li><a href={urlPdf(st.id, d.type)} target="_blank">{libelles[d.type]}</a> <span class="muted">générée le {dateFr(d.date)}</span></li>
+          ))}
+        </ul>
+      )}
+      <form method="post" action="/api/gestion/documents">
+        <input type="hidden" name="sessionId" value={session.id} />
+        <input type="hidden" name="stagiaireId" value={st.id} />
+        <button class="btn" name="type" value="convocation">Générer la convocation</button>
+        <button class="btn btn-primary" name="type" value="attestation">Générer l'attestation de fin de formation</button>
+      </form>
+    </div>
+  ))}
+</Layout>
+
+<style>
+  .card p { margin: 0.35rem 0; }
+  .confirmation { border-left: 6px solid var(--vert); }
+  .documents { padding-left: 1.2rem; margin: 0.5rem 0; font-size: 0.9rem; }
+</style>

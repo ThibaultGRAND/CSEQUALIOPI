@@ -1,0 +1,30 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { read } from '../../lib/db';
+import { aujourdhui, periodeFr, type Programme, type Session } from './_gestion';
+
+if (Astro.locals.user?.role !== 'formateur') return Astro.redirect('/');
+
+const sessions = read<Session[]>('sessions');
+const programmes = read<Programme[]>('programmes');
+const jour = aujourdhui();
+const titre = (s: Session) => programmes.find((p) => p.id === s.programmeId)?.titre ?? s.programmeId;
+---
+<Layout title="Gestion">
+  <h1>Gestion</h1>
+
+  <h2>Sessions</h2>
+  {sessions.map((s) => (
+    <a class="card session" href={`/gestion/sessions/${s.id}`}>
+      {s.dates.includes(jour) && <span class="tag tag-validee">En cours aujourd'hui</span>}
+      <strong>{titre(s)}</strong>
+      <span class="muted">{periodeFr(s.dates)} · {s.lieu}</span>
+      <span class="muted">{s.stagiaires.length} stagiaire{s.stagiaires.length > 1 ? 's' : ''}</span>
+    </a>
+  ))}
+</Layout>
+
+<style>
+  .session { display: flex; flex-direction: column; gap: 0.3rem; text-decoration: none; }
+  .session .tag { align-self: flex-start; }
+</style>
