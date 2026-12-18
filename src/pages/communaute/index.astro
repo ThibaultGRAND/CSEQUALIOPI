@@ -27,6 +27,7 @@ const lienTheme = (t: string) => {
 <Layout title="Communauté">
   <h1>Communauté</h1>
   <a class="btn btn-accent" href="/communaute/nouvelle">Poser une question</a>
+  <a class="btn urgence" href="/urgence">Situation urgente : droit d'alerte économique</a>
 
   <form method="get" action="/communaute" class="recherche">
     {theme && <input type="hidden" name="theme" value={theme} />}
@@ -57,6 +58,7 @@ const lienTheme = (t: string) => {
 </Layout>
 
 <style>
+  .urgence { border-color: var(--rouge); color: var(--rouge); }
   .recherche { display: flex; gap: 0.5rem; align-items: center; }
   .recherche .btn { width: auto; margin: 0; padding: 0.8rem 1.1rem; }
   .themes { display: flex; gap: 0.5rem; overflow-x: auto; padding: 0.75rem 0; }

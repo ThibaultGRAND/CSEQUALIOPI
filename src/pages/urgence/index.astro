@@ -1,0 +1,95 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { charteRequise } from '../communaute/_utils';
+
+const redir = charteRequise(Astro.locals.user);
+if (redir) return Astro.redirect(redir);
+
+// Étapes fournies par le client, chacune avec ses modèles
+const etapes = [
+  {
+    titre: "Demander des explications à l'employeur",
+    texte: "Le CSE demande des explications sur les faits préoccupants. La demande est inscrite à l'ordre du jour de la réunion suivante.",
+    modeles: [
+      { id: 'm3', titre: "Courrier de demande d'explications" },
+      { id: 'm1', titre: 'Ordre du jour de réunion' },
+    ],
+  },
+  {
+    titre: 'Établir un rapport',
+    texte: "Si les réponses sont insuffisantes, le CSE établit un rapport. Il peut se faire aider par un expert-comptable si besoin.",
+    modeles: [{ id: 'alerte-rapport', titre: 'Trame de rapport du CSE' }],
+  },
+  {
+    titre: 'Transmettre le rapport',
+    texte: "Le rapport est transmis à l'employeur et au commissaire aux comptes. Le CSE peut aussi saisir le conseil d'administration ou de surveillance.",
+    modeles: [{ id: 'alerte-transmission', titre: 'Courrier de transmission' }],
+  },
+];
+---
+<Layout title="Droit d'alerte économique">
+  <a href="/communaute" class="muted retour">← Communauté</a>
+  <h1>Droit d'alerte économique</h1>
+  <p class="rappel">Rappel : le droit d'alerte ne suspend aucune décision de l'employeur.</p>
+  <p class="muted petit">Cochez chaque étape une fois réalisée. <span id="avancement"></span></p>
+
+  <ol class="etapes">
+    {etapes.map((e, i) => (
+      <li class="card etape">
+        <label class="case">
+          <input type="checkbox" data-etape={i} />
+          <span><span class="num">Étape {i + 1}</span><strong>{e.titre}</strong></span>
+        </label>
+        <p>{e.texte}</p>
+        {e.modeles.map((m) => (
+          <a class="btn" href={`/api/communaute/modele/${m.id}`} download>Télécharger : {m.titre}</a>
+        ))}
+      </li>
+    ))}
+  </ol>
+  <button class="btn" type="button" id="reset">Recommencer le parcours</button>
+</Layout>
+
+<script>
+  // Avancement gardé sur le téléphone (localStorage), sans toucher aux données du serveur
+  const CLE = 'parcours-alerte';
+  const cases = [...document.querySelectorAll<HTMLInputElement>('input[data-etape]')];
+  const avancement = document.getElementById('avancement')!;
+  const etat: boolean[] = JSON.parse(localStorage.getItem(CLE) ?? '[]');
+
+  function maj() {
+    cases.forEach((c) => c.closest('.etape')!.classList.toggle('faite', c.checked));
+    const n = cases.filter((c) => c.checked).length;
+    avancement.textContent = `${n} / ${cases.length} étape${n > 1 ? 's' : ''} faite${n > 1 ? 's' : ''}.`;
+  }
+  cases.forEach((c, i) => {
+    c.checked = !!etat[i];
+    c.addEventListener('change', () => {
+      localStorage.setItem(CLE, JSON.stringify(cases.map((x) => x.checked)));
+      maj();
+    });
+  });
+  document.getElementById('reset')!.addEventListener('click', () => {
+    localStorage.removeItem(CLE);
+    cases.forEach((c) => (c.checked = false));
+    maj();
+  });
+  maj();
+</script>
+
+<style>
+  .retour { text-decoration: none; font-size: 0.9rem; }
+  .petit { font-size: 0.9rem; }
+  .rappel {
+    padding: 0.7rem 0.9rem; border-radius: 10px; font-weight: 700;
+    background: #f8dedb; color: var(--rouge);
+  }
+  .etapes { list-style: none; padding: 0; margin: 0; }
+  .etape { border-left: 6px solid var(--cuivre); }
+  .etape.faite { border-left-color: var(--vert); opacity: 0.75; }
+  .case { display: flex; gap: 0.8rem; align-items: flex-start; margin: 0; cursor: pointer; }
+  .case input { width: 1.8rem; height: 1.8rem; flex: none; margin-top: 0.15rem; }
+  .case > span { display: flex; flex-direction: column; }
+  .num { font-size: 0.8rem; color: var(--cuivre); font-weight: 700; text-transform: uppercase; }
+  .etape .btn { font-size: 0.9rem; padding: 0.8rem; margin: 0.5rem 0 0; }
+</style>

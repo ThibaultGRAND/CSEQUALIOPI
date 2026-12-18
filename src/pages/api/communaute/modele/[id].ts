@@ -81,11 +81,65 @@ Suites à donner et délai : ....................
 `,
 };
 
+// Modèles du parcours « Droit d'alerte » (A5), hors de la liste data/modeles.json
+const MODELES_ALERTE = [
+  { id: 'alerte-rapport', titre: "Trame de rapport du CSE (droit d'alerte)" },
+  { id: 'alerte-transmission', titre: 'Courrier de transmission du rapport' },
+];
+const CONTENUS_ALERTE: Record<string, string> = {
+  'alerte-rapport': `RAPPORT DU CSE — DROIT D'ALERTE ÉCONOMIQUE (art. L2312-64 du Code du travail)
+
+Entreprise : ....................   Date : ..../..../........
+
+1. Les faits préoccupants constatés
+   ....................
+
+2. Les explications demandées à l'employeur (date de la demande : ..../..../........)
+   ....................
+
+3. Les réponses obtenues et pourquoi elles sont insuffisantes
+   ....................
+
+4. Analyse (avec l'aide de l'expert-comptable, si le CSE en a désigné un)
+   ....................
+
+5. Avis du CSE et suites demandées
+   ....................
+
+Adopté en réunion du CSE le ..../..../........
+`,
+  'alerte-transmission': `[Nom du CSE]                                  [Ville], le ..../..../........
+                                              À l'attention de [Direction]
+                                              Copie : commissaire aux comptes
+
+Objet : Transmission du rapport du CSE — droit d'alerte économique
+
+Madame, Monsieur,
+
+Les explications fournies ne nous ayant pas permis d'obtenir des réponses suffisantes,
+le CSE a établi le rapport ci-joint, adopté lors de sa réunion du ..../..../........
+
+Conformément au Code du travail, ce rapport est transmis à l'employeur et au
+commissaire aux comptes. Le CSE se réserve la possibilité de saisir le conseil
+d'administration ou de surveillance.
+
+Veuillez agréer, Madame, Monsieur, nos salutations distinguées.
+
+Le secrétaire du CSE, pour le comité
+`,
+};
+
 export const GET: APIRoute = ({ params }) => {
+  const alerte = MODELES_ALERTE.find((x) => x.id === params.id);
+  if (alerte) return fichier(alerte.titre, CONTENUS_ALERTE[alerte.id]);
   const m = read<any[]>('modeles').find((x) => x.id === params.id);
   if (!m) return new Response('Modèle introuvable', { status: 404 });
-  const texte = CONTENUS[m.id] ?? `${m.titre}\n\n${m.resume}\n`;
-  const nom = m.titre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
+  return fichier(m.titre, CONTENUS[m.id] ?? `${m.titre}\n\n${m.resume}\n`);
+};
+
+/** Réponse .txt téléchargeable, nommée d'après le titre */
+function fichier(titre: string, texte: string): Response {
+  const nom = titre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
   return new Response('\uFEFF' + texte, {
     headers: {
       'Content-Type': 'text/plain; charset=utf-8',
