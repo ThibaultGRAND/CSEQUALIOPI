@@ -1,0 +1,25 @@
+---
+// Carte « Prochaine échéance » : titre, date, étiquette et bouton d'action.
+// <NextUp titre="Session SSCT" date="11 janvier 2027" tag={{ libelle: 'Dans 24 j', variante: 'attention' }} action={{ libelle: 'Préparer', href: '/gestion/sessions/s2' }} />
+import Icone from './Icone.astro';
+import Tag, { type VarianteTag } from './Tag.astro';
+interface Props {
+  surtitre?: string;
+  titre: string;
+  date: string; // date déjà mise en forme, ex. « 11 janvier 2027 »
+  detail?: string;
+  tag?: { libelle: string; variante: VarianteTag };
+  action?: { libelle: string; href: string };
+}
+const { surtitre = 'Prochaine échéance', titre, date, detail, tag, action } = Astro.props;
+---
+<section class="card nextup">
+  <div class="nextup-tete">
+    <span class="surtitre">{surtitre}</span>
+    {tag && <Tag variante={tag.variante} point>{tag.libelle}</Tag>}
+  </div>
+  <h3 class="nextup-titre">{titre}</h3>
+  <p class="nextup-date"><Icone nom="calendrier" />{date}</p>
+  {detail && <p class="nextup-detail">{detail}</p>}
+  {action && <a class="btn btn-primary btn-ligne nextup-action" href={action.href}>{action.libelle}<Icone nom="chevron" /></a>}
+</section>

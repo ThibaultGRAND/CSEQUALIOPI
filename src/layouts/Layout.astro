@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import Icone, { type NomIcone } from '../components/Icone.astro';
 
 interface Props {
   title: string;
@@ -9,40 +10,58 @@ const { title, nav = true } = Astro.props;
 const user = Astro.locals.user;
 const path = Astro.url.pathname;
 
-const liensElu = [
-  { href: '/communaute', label: 'Communauté' },
-  { href: '/chrono', label: 'Chrono' },
-  { href: '/modeles', label: 'Modèles' },
-  { href: '/veille', label: 'Veille' },
+interface Lien { href: string; label: string; icone: NomIcone }
+const liensElu: Lien[] = [
+  { href: '/communaute', label: 'Communauté', icone: 'communaute' },
+  { href: '/chrono', label: 'Chrono', icone: 'chrono' },
+  { href: '/modeles', label: 'Modèles', icone: 'modeles' },
+  { href: '/veille', label: 'Veille', icone: 'veille' },
 ];
-const liensFormateur = [
-  { href: '/communaute', label: 'Communauté' },
-  { href: '/communaute/a-valider', label: 'À valider' },
-  { href: '/gestion', label: 'Gestion' },
-  { href: '/veille', label: 'Veille' },
+const liensFormateur: Lien[] = [
+  { href: '/communaute', label: 'Communauté', icone: 'communaute' },
+  { href: '/communaute/a-valider', label: 'À valider', icone: 'valider' },
+  { href: '/gestion', label: 'Gestion', icone: 'gestion' },
+  { href: '/veille', label: 'Veille', icone: 'veille' },
 ];
 const liens = user?.role === 'formateur' ? liensFormateur : liensElu;
-const actif = (href: string) => path === href || (href !== '/communaute' && path.startsWith(href + '/'));
+// « Communauté » reste actif sur ses sous-pages, sauf « À valider » qui a son propre onglet
+const actif = (href: string) =>
+  href === '/communaute'
+    ? path === href || (path.startsWith('/communaute/') && !path.startsWith('/communaute/a-valider'))
+    : path === href || path.startsWith(href + '/');
+const initiales = (nom: string) => nom.split(/\s+/).map((m) => m[0]).slice(0, 2).join('').toUpperCase();
+const avecNav = nav && !!user;
 ---
 <!doctype html>
 <html lang="fr">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#282e38" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23282e38'/%3E%3Ctext x='16' y='21' font-family='system-ui,sans-serif' font-size='12' font-weight='800' text-anchor='middle' fill='%23c08a5a'%3ECSE%3C/text%3E%3C/svg%3E" />
     <title>{title} · CSE Compétences</title>
   </head>
-  <body>
+  <body class={avecNav ? 'avec-nav' : undefined}>
     <header class="topbar">
-      <span class="logo">CSE <em>Compétences</em></span>
-      {user && <a class="user" href="/api/connexion">{user.nom} · changer</a>}
+      <a class="logo" href="/">CSE <em>Compétences</em></a>
+      {user && (
+        <a class="user" href="/api/connexion" title="Changer de profil">
+          <span>{user.nom.split(' ')[0]} · changer</span>
+          <span class="avatar" aria-hidden="true">{initiales(user.nom)}</span>
+        </a>
+      )}
     </header>
     <main>
       <slot />
     </main>
-    {nav && user && (
-      <nav class="bottomnav">
+    {avecNav && (
+      <nav class="bottomnav" aria-label="Navigation principale">
+        <a class="logo nav-logo" href="/">CSE <em>Compétences</em></a>
         {liens.map((l) => (
-          <a href={l.href} class={actif(l.href) ? 'active' : ''}>{l.label}</a>
+          <a href={l.href} class={actif(l.href) ? 'active' : ''} aria-current={actif(l.href) ? 'page' : undefined}>
+            <Icone nom={l.icone} />
+            {l.label}
+          </a>
         ))}
       </nav>
     )}

@@ -1,0 +1,26 @@
+---
+// Anneau de progression en CSS (conic-gradient), pourcentage au centre.
+// Couleur selon le seuil : ≥ seuilOk vert, ≥ seuilAttention orange, sinon rouge.
+// <Jauge valeur={71} libelle="Critères Qualiopi prouvés" />
+interface Props {
+  valeur: number; // 0 à 100
+  libelle?: string;
+  seuilOk?: number;
+  seuilAttention?: number;
+  taille?: number; // diamètre en px
+}
+const { valeur, libelle, seuilOk = 80, seuilAttention = 50, taille = 120 } = Astro.props;
+const pourcentage = Math.max(0, Math.min(100, Math.round(valeur)));
+const couleur = pourcentage >= seuilOk ? 'var(--vert)' : pourcentage >= seuilAttention ? 'var(--orange)' : 'var(--rouge)';
+---
+<figure class="jauge">
+  <div
+    class="jauge-anneau"
+    role="img"
+    aria-label={`${libelle ?? 'Progression'} : ${pourcentage} %`}
+    style={`--valeur:${pourcentage};--couleur:${couleur};--taille:${taille}px`}
+  >
+    <span class="jauge-pourcentage">{pourcentage}<small>%</small></span>
+  </div>
+  {libelle && <figcaption>{libelle}</figcaption>}
+</figure>

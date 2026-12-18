@@ -1,0 +1,155 @@
+---
+// Catalogue des composants du socle, pour que les deux lots les réutilisent.
+import Layout from '../layouts/Layout.astro';
+import Card from '../components/Card.astro';
+import Icone from '../components/Icone.astro';
+import Jauge from '../components/Jauge.astro';
+import Kpi from '../components/Kpi.astro';
+import NextUp from '../components/NextUp.astro';
+import PageHeader from '../components/PageHeader.astro';
+import Stepper from '../components/Stepper.astro';
+import Tag from '../components/Tag.astro';
+
+const couleurs = [
+  { nom: 'Bleu nuit', variable: '--nuit', valeur: '#282E38' },
+  { nom: 'Cuivre', variable: '--cuivre', valeur: '#C08A5A' },
+  { nom: 'Crème', variable: '--creme', valeur: '#FBF4EE' },
+  { nom: 'Vert', variable: '--vert', valeur: '#2E7D4F' },
+  { nom: 'Orange', variable: '--orange', valeur: '#C77A1A' },
+  { nom: 'Rouge', variable: '--rouge', valeur: '#B83A2E' },
+  { nom: 'Bordure', variable: '--bordure', valeur: '#E4E4E6' },
+];
+const icones = ['communaute', 'valider', 'chrono', 'modeles', 'veille', 'gestion', 'calendrier', 'horloge', 'lieu', 'personne', 'groupe', 'qr', 'fichier', 'diplome', 'telecharger', 'check', 'plus', 'chevron', 'retour', 'externe', 'bouclier', 'alerte'] as const;
+---
+<Layout title="Styleguide">
+  <PageHeader
+    surtitre="Socle"
+    titre="Styleguide"
+    sousTitre="Les composants de src/components/, avec leurs variantes. Copiez l'exemple de code sous chaque bloc."
+  />
+
+  <h2>Couleurs</h2>
+  <div class="nuancier">
+    {couleurs.map((c) => (
+      <div class="nuance">
+        <span class="pastille" style={`background:var(${c.variable})`} />
+        <strong>{c.nom}</strong>
+        <code>{c.variable}</code>
+        <code class="muted">{c.valeur}</code>
+      </div>
+    ))}
+  </div>
+
+  <h2>PageHeader</h2>
+  <div class="demo">
+    <PageHeader titre="Sessions" sousTitre="2 sessions planifiées" action={{ libelle: 'Nouvelle session', href: '#' }} />
+  </div>
+  <pre><code>{`<PageHeader titre="Sessions" sousTitre="2 sessions planifiées"
+  action={{ libelle: 'Nouvelle session', href: '/…' }} />`}</code></pre>
+
+  <h2>Card</h2>
+  <div class="grille">
+    <Card statut="ok" titre="Statut ok">Émargement complet : 4 présents sur 4.</Card>
+    <Card statut="attention" titre="Statut attention">Échéance dans 12 jours.</Card>
+    <Card statut="urgent" titre="Statut urgent">Délai expiré.</Card>
+    <Card statut="neutre" titre="Statut neutre">Information sans urgence.</Card>
+    <Card statut="ok" titre="Carte cliquable" href="#">Avec <code>href</code>, toute la carte est un lien.</Card>
+  </div>
+  <pre><code>{`<Card statut="ok" titre="Statut ok">…</Card>   <!-- ok | attention | urgent | neutre -->`}</code></pre>
+
+  <h2>Tag</h2>
+  <div class="demo ligne">
+    <Tag variante="validee"><Icone nom="check" />Validée par le formateur</Tag>
+    <Tag variante="pair">Réponse d'un pair, non vérifiée</Tag>
+    <Tag variante="ok" point>Preuve présente</Tag>
+    <Tag variante="attention" point>À surveiller</Tag>
+    <Tag variante="urgent" point>Manquante</Tag>
+    <Tag variante="neutre">Brouillon</Tag>
+  </div>
+  <pre><code>{`<Tag variante="validee">Validée par le formateur</Tag>   <!-- validee | pair | ok | attention | urgent | neutre ; point pour la pastille -->`}</code></pre>
+
+  <h2>Kpi</h2>
+  <div class="kpis">
+    <Kpi valeur="3 / 4" libelle="Présents ce matin" statut="ok" />
+    <Kpi valeur="5 / 7" libelle="Critères Qualiopi" statut="attention" detail="2 preuves manquantes" />
+    <Kpi valeur="7 j" libelle="Avant échéance" statut="urgent" />
+    <Kpi valeur="12" libelle="Questions ce mois" />
+  </div>
+  <pre><code>{`<div class="kpis">
+  <Kpi valeur="3 / 4" libelle="Présents ce matin" statut="ok" />
+</div>`}</code></pre>
+
+  <h2>Jauge</h2>
+  <div class="demo ligne jauges">
+    <Jauge valeur={100} libelle="Complet" />
+    <Jauge valeur={71} libelle="Critères prouvés" />
+    <Jauge valeur={30} libelle="Satisfaction" />
+    <Jauge valeur={50} libelle="Petite" taille={80} />
+  </div>
+  <pre><code>{`<Jauge valeur={71} libelle="Critères prouvés" />   <!-- vert ≥ 80, orange ≥ 50, rouge sinon (seuilOk, seuilAttention) -->`}</code></pre>
+
+  <h2>Stepper</h2>
+  <div class="demo">
+    <Stepper
+      etapes={[
+        { libelle: 'Convocation', etat: 'fait', detail: '10 déc.' },
+        { libelle: 'Émargement', etat: 'en-cours', detail: '2 / 4' },
+        { libelle: 'Attestation', etat: 'a-faire' },
+        { libelle: 'Accès communauté', etat: 'a-faire' },
+      ]}
+    />
+    <Stepper
+      etapes={[
+        { libelle: 'Convocation', etat: 'fait' },
+        { libelle: 'Émargement', etat: 'fait' },
+        { libelle: 'Attestation', etat: 'fait' },
+        { libelle: 'Accès communauté', etat: 'fait' },
+      ]}
+    />
+  </div>
+  <pre><code>{`<Stepper etapes={[{ libelle: 'Convocation', etat: 'fait' }, …]} />   <!-- fait | en-cours | a-faire -->`}</code></pre>
+
+  <h2>NextUp</h2>
+  <div class="grille">
+    <NextUp
+      titre="Santé, sécurité et conditions de travail"
+      date="11 janvier 2027 · Grenoble"
+      detail="2 stagiaires inscrits, convocations à envoyer."
+      tag={{ libelle: 'Dans 24 jours', variante: 'attention' }}
+      action={{ libelle: 'Préparer la session', href: '#' }}
+    />
+    <NextUp
+      surtitre="Prochain audit"
+      titre="Audit de surveillance Qualiopi"
+      date="Date à fixer"
+      tag={{ libelle: '5 / 7 critères', variante: 'ok' }}
+    />
+  </div>
+  <pre><code>{`<NextUp titre="…" date="11 janvier 2027" tag={{ libelle: 'Dans 24 jours', variante: 'attention' }}
+  action={{ libelle: 'Préparer la session', href: '/…' }} />`}</code></pre>
+
+  <h2>Boutons</h2>
+  <div class="demo">
+    <a class="btn btn-primary" href="#">btn btn-primary</a>
+    <a class="btn btn-accent" href="#">btn btn-accent</a>
+    <a class="btn" href="#">btn</a>
+  </div>
+
+  <h2>Icônes</h2>
+  <div class="demo icones">
+    {icones.map((n) => <span><Icone nom={n} /><code>{n}</code></span>)}
+  </div>
+</Layout>
+
+<style>
+  .demo { padding: 1.25rem; border: 1px dashed #d4d4d8; border-radius: var(--radius); background: rgb(255 255 255 / 0.5); }
+  .ligne { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+  .jauges { gap: 1.5rem; justify-content: space-around; }
+  pre { margin: 0.5rem 0 0; padding: 0.75rem 1rem; overflow-x: auto; border-radius: var(--radius-sm); background: var(--nuit); color: #e9e4de; font-size: 0.75rem; line-height: 1.5; }
+  .nuancier { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .nuance { display: flex; flex-direction: column; gap: 0.125rem; font-size: 0.85rem; }
+  .pastille { height: 3.5rem; border-radius: var(--radius-sm); border: 1px solid var(--bordure); margin-bottom: 0.375rem; }
+  code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 0.8em; }
+  .icones { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+  .icones span { display: flex; align-items: center; gap: 0.5rem; }
+</style>

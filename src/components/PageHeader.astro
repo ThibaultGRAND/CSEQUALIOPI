@@ -1,0 +1,22 @@
+---
+// En-tête de page : titre, sous-titre et bouton d'action principal (bleu nuit, « + »).
+// <PageHeader titre="Sessions" sousTitre="2 sessions planifiées" action={{ libelle: 'Nouvelle session', href: '…' }} />
+import Icone from './Icone.astro';
+interface Props {
+  titre: string;
+  sousTitre?: string;
+  surtitre?: string;
+  action?: { libelle: string; href: string };
+}
+const { titre, sousTitre, surtitre, action } = Astro.props;
+---
+<header class="page-header">
+  <div class="page-header-texte">
+    {surtitre && <span class="surtitre">{surtitre}</span>}
+    <h1>{titre}</h1>
+    {sousTitre && <p class="page-header-sous-titre">{sousTitre}</p>}
+  </div>
+  {action && (
+    <a class="btn btn-primary btn-ligne page-header-action" href={action.href}><Icone nom="plus" />{action.libelle}</a>
+  )}
+</header>

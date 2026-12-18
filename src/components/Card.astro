@@ -1,0 +1,17 @@
+---
+// Carte blanche avec une barre d'accent de 4 px à gauche, colorée selon le statut.
+// <Card statut="ok" titre="Émargement">…</Card> · avec href, toute la carte est un lien.
+export type Statut = 'ok' | 'attention' | 'urgent' | 'neutre';
+interface Props {
+  statut?: Statut;
+  titre?: string;
+  href?: string;
+  class?: string;
+}
+const { statut = 'neutre', titre, href, class: classe = '' } = Astro.props;
+const Balise = href ? 'a' : 'div';
+---
+<Balise class={`card carte-accent accent-${statut} ${classe}`} href={href}>
+  {titre && <h3 class="carte-titre">{titre}</h3>}
+  <slot />
+</Balise>

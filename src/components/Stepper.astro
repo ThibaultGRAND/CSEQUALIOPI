@@ -1,0 +1,37 @@
+---
+// Étapes horizontales reliées par un trait : fait / en cours / à faire.
+// Par défaut : le parcours d'une session (Convocation → Émargement → Attestation → Accès communauté).
+export type EtatEtape = 'fait' | 'en-cours' | 'a-faire';
+export interface Etape {
+  libelle: string;
+  etat: EtatEtape;
+  detail?: string;
+}
+interface Props {
+  etapes?: Etape[];
+  titre?: string; // nom accessible de la liste
+}
+const {
+  etapes = [
+    { libelle: 'Convocation', etat: 'a-faire' },
+    { libelle: 'Émargement', etat: 'a-faire' },
+    { libelle: 'Attestation', etat: 'a-faire' },
+    { libelle: 'Accès communauté', etat: 'a-faire' },
+  ],
+  titre = 'Parcours de la session',
+} = Astro.props;
+const etats: Record<EtatEtape, string> = { fait: 'fait', 'en-cours': 'en cours', 'a-faire': 'à faire' };
+---
+<ol class="stepper" aria-label={titre}>
+  {etapes.map((e, i) => (
+    <li class={`etape etape-${e.etat}`} aria-current={e.etat === 'en-cours' ? 'step' : undefined}>
+      <span class="etape-rond" aria-hidden="true">
+        {e.etat === 'fait'
+          ? <svg class="icone" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+          : i + 1}
+      </span>
+      <span class="etape-libelle">{e.libelle}<span class="sr-only"> : {etats[e.etat]}</span></span>
+      {e.detail && <span class="etape-detail">{e.detail}</span>}
+    </li>
+  ))}
+</ol>

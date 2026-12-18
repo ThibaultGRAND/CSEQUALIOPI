@@ -1,0 +1,17 @@
+---
+// Tuile indicateur : chiffre en grand + libellé court. À ranger dans <div class="kpis"> (2 à 4 tuiles).
+// <Kpi valeur="3 / 4" libelle="Présents ce matin" statut="ok" />
+import type { Statut } from './Card.astro';
+interface Props {
+  valeur: string | number;
+  libelle: string;
+  detail?: string;
+  statut?: Statut;
+}
+const { valeur, libelle, detail, statut = 'neutre' } = Astro.props;
+---
+<div class={`kpi kpi-${statut}`}>
+  <span class="kpi-valeur">{valeur}</span>
+  <span class="kpi-libelle">{libelle}</span>
+  {detail && <span class="kpi-detail">{detail}</span>}
+</div>

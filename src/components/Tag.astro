@@ -1,0 +1,15 @@
+---
+// Étiquette en pilule. Variantes de réponse (validee, pair) et de statut (ok, attention, urgent, neutre).
+// <Tag variante="validee">Validée par le formateur</Tag>
+export type VarianteTag = 'validee' | 'pair' | 'ok' | 'attention' | 'urgent' | 'neutre';
+interface Props {
+  variante?: VarianteTag;
+  point?: boolean; // pastille colorée avant le texte
+}
+const { variante = 'neutre', point = false } = Astro.props;
+// Les classes historiques (.tag-validee, .tag-pair, .tag-alerte) restent utilisées par les pages existantes
+const classes: Record<VarianteTag, string> = {
+  validee: 'tag-validee', pair: 'tag-pair', ok: 'tag-validee', attention: 'tag-pair', urgent: 'tag-alerte', neutre: 'tag-neutre',
+};
+---
+<span class={`tag ${classes[variante]}`}>{point && <span class="tag-point" aria-hidden="true" />}<slot /></span>
