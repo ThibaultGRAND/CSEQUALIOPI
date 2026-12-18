@@ -1,0 +1,37 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { read } from '../../lib/db';
+import { nomsUtilisateurs, type Question } from './_utils';
+
+if (Astro.locals.user!.role !== 'formateur') return Astro.redirect('/communaute');
+
+const noms = nomsUtilisateurs();
+// File : toutes les réponses de pairs, avec leur question
+const file = read<Question[]>('questions').flatMap((q) =>
+  q.reponses.filter((r) => r.statut === 'pair').map((r) => ({ q, r })),
+);
+---
+<Layout title="À valider">
+  <h1>À valider</h1>
+  <p class="muted">Réponses de pairs en attente de votre avis.</p>
+  {file.length === 0 && <p class="card">Rien à valider. Tout est à jour.</p>}
+  {file.map(({ q, r }) => (
+    <div class="card">
+      <a href={`/communaute/question/${q.id}`} class="muted petit">{q.titre}</a>
+      <p>{r.texte}</p>
+      <p class="muted petit">{noms[r.auteurId] ?? 'Élu'}</p>
+      <form method="post" action="/api/communaute/moderation" class="actions">
+        <input type="hidden" name="questionId" value={q.id} />
+        <input type="hidden" name="reponseId" value={r.id} />
+        <button class="btn btn-accent" name="action" value="valider">Valider</button>
+        <button class="btn" name="action" value="masquer">Masquer</button>
+      </form>
+    </div>
+  ))}
+</Layout>
+
+<style>
+  .petit { font-size: 0.85rem; }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+  .actions .btn { margin: 0; }
+</style>
